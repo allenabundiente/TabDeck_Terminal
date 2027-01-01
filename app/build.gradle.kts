@@ -59,6 +59,16 @@ android {
     }
 }
 
+// Name the debug APK omatab-debug.apk. The applicationId and signing stay the
+// same, so it still installs as an update over earlier builds.
+androidComponents {
+    onVariants(selector().withBuildType("debug")) { variant ->
+        variant.outputs.forEach { output ->
+            output.outputFileName.set("omatab-debug.apk")
+        }
+    }
+}
+
 kotlin {
     compilerOptions {
         jvmTarget = JvmTarget.JVM_21

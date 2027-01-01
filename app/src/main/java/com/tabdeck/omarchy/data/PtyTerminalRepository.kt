@@ -58,17 +58,19 @@ class PtyTerminalRepository(
     private var lastCols = 80
     @Volatile
     private var started = false
+    @Volatile
+    private var sessionJob: Job? = null
 
     override fun start() {
         if (started) return
         started = true
-        scope.launch { runSession() }
+        sessionJob = scope.launch { runSession() }
     }
 
     override fun restart() {
-        if (fd >= 0) return
+        if (fd >= 0 || sessionJob?.isActive == true) return
         _session.value = TerminalSessionState(message = "Restarting local shell...")
-        scope.launch { runSession() }
+        sessionJob = scope.launch { runSession() }
     }
 
     private suspend fun runSession() {
@@ -137,6 +139,7 @@ class PtyTerminalRepository(
             val exit = NativePty.exitStatus(opened)
             NativePty.close(opened)
             fd = -1
+            sessionJob = null
             _session.update {
                 it.copy(
                     isRunning = false,

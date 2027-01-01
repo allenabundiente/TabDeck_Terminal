@@ -45,7 +45,7 @@ of `workspace`, not inside it. Use the full paths above in scripts and documents
 
 ### BusyBox binary
 
-`app/src/main/jniLibs/arm64-v8a/libbusybox.so` is BusyBox 1.36.1 built as a PIE executable from source with NDK r28c by `scripts/build-busybox.sh` (config in `scripts/busybox-android.config`). The app never executes binaries from writable storage: it copies or links applets inside its private files dir and falls back to `/system/bin/sh` if the binary is missing. To rebuild:
+`app/src/main/jniLibs/arm64-v8a/libbusybox.so` is BusyBox 1.36.1 built as a PIE executable from source with NDK r28c by `scripts/build-busybox.sh` (config in `scripts/busybox-android.config`). The app never executes binaries from writable storage: it copies or links applets inside its private files dir and falls back to `/system/bin/sh` if the binary is missing. BusyBox SUID support is disabled on purpose: it is never installed setuid here, and its privilege-drop path calls `setuid()`/`setgid()` at startup for `sh`, which Android's app seccomp filter kills with `SIGSYS` (exit 159). Applets that need `setuid()`/`setgid()` (for example `su`, `login`, `ping`) are not usable inside the app sandbox. To rebuild:
 
 ```sh
 # needs ANDROID_NDK_HOME pointing to NDK r28c and busybox-1.36.1 source in .tools/
