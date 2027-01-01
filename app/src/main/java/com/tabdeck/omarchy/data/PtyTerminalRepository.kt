@@ -73,14 +73,19 @@ class PtyTerminalRepository(
         sessionJob = scope.launch { runSession() }
     }
 
-    private suspend fun runSession() {
+    private suspend fun runSession(forceSystemShell: Boolean = false) {
         workspaceDir.mkdirs()
         deckDir.mkdirs()
         recreateAppletSymlinks()
 
         val haveBusybox = busybox.exists() && busybox.canRead()
-        val exePath = if (haveBusybox) busybox.absolutePath else "/system/bin/sh"
-        val shellLabel = if (haveBusybox) "busybox ash (bundled)" else "/system/bin/sh (system fallback)"
+        val useBusybox = haveBusybox && !forceSystemShell
+        val exePath = if (useBusybox) busybox.absolutePath else "/system/bin/sh"
+        val shellLabel = when {
+            useBusybox -> "busybox ash (bundled)"
+            haveBusybox -> "/system/bin/sh (system fallback, BusyBox blocked: exit 159)"
+            else -> "/system/bin/sh (system fallback)"
+        }
 
         val home = appContext.filesDir.absolutePath
         val env = arrayOf(
@@ -139,6 +144,20 @@ class PtyTerminalRepository(
             val exit = NativePty.exitStatus(opened)
             NativePty.close(opened)
             fd = -1
+            // Exit 159 = 128 + SIGSYS: Android's app seccomp filter killed BusyBox.
+            // Fall back to the system shell once, and say so in the session message.
+            if (useBusybox && exit == 159) {
+                emulator.processOutputSync("\r\n[BusyBox was blocked by this device (exit 159). Starting /system/bin/sh instead.]\r\n")
+                _session.update {
+                    it.copy(
+                        isRunning = false,
+                        lastExitCode = 159,
+                        message = "BusyBox blocked (exit 159). Switching to /system/bin/sh...",
+                    )
+                }
+                runSession(forceSystemShell = true)
+                return
+            }
             sessionJob = null
             _session.update {
                 it.copy(
