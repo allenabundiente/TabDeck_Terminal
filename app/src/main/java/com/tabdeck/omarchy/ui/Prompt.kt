@@ -92,7 +92,7 @@ fun PromptOverlay(
     val backdrop = remember { MutableInteractionSource() }
     val panel = remember { MutableInteractionSource() }
 
-    LaunchedEffect(Unit) { focusRequester.requestFocus() }
+    LaunchedEffect(Unit) { runCatching { focusRequester.requestFocus() } }
 
     Box(
         modifier = Modifier

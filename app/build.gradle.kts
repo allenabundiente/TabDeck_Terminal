@@ -52,8 +52,9 @@ android {
             useLegacyPackaging = true
         }
         resources {
-            // JGit core and its HTTP transport both ship this OSGi resource.
+            // JGit core and its HTTP transport both ship localisation properties.
             pickFirsts += "OSGI-INF/l10n/plugin.properties"
+            pickFirsts += "plugin.properties"
             excludes += "META-INF/DEPENDENCIES"
         }
     }

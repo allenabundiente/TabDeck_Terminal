@@ -11,11 +11,15 @@ BusyBox is distributed in binary form inside the APK. The corresponding source i
 available from the URL above and the configuration used to build the binary is in
 scripts/busybox-android.config.
 
-## Eclipse JGit 7.8.1.202611041320-r
+## Eclipse JGit 5.13.3.202401111512-r
 
 - Source: https://www.eclipse.org/jgit/
 - Maven: org.eclipse.jgit:org.eclipse.jgit and org.eclipse.jgit.http.apache
 - License: Eclipse Distribution License 1.0 (BSD-3-Clause) or Eclipse Public License 2.0
+
+JGit 5.13 is the last line built for Java 8. JGit 6.x and 7.x call Java 9+
+APIs such as `InputStream.readNBytes`, which Android only has from API 33.
+On API 26-32 those calls throw `NoSuchMethodError`.
 
 ## kmp-terminal-emulator
 

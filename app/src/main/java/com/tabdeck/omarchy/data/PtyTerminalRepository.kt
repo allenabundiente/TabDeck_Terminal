@@ -6,6 +6,8 @@ import com.johnan.terminal.core.terminalConfig
 import com.tabdeck.omarchy.domain.TerminalRepository
 import com.tabdeck.omarchy.model.TerminalSessionState
 import com.tabdeck.omarchy.terminal.NativePty
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -35,7 +37,9 @@ class PtyTerminalRepository(
 
     private val appContext = context.applicationContext
     private val nativeLibraryDir: String = appContext.applicationInfo.nativeLibraryDir
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = CoroutineScope(
+        SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, _ -> },
+    )
 
     private val busybox = File(nativeLibraryDir, "libbusybox.so")
 
@@ -64,13 +68,40 @@ class PtyTerminalRepository(
     override fun start() {
         if (started) return
         started = true
-        sessionJob = scope.launch { runSession() }
+        launchSession()
     }
 
     override fun restart() {
         if (fd >= 0 || sessionJob?.isActive == true) return
         _session.value = TerminalSessionState(message = "Restarting local shell...")
-        sessionJob = scope.launch { runSession() }
+        launchSession()
+    }
+
+    /** Runs one PTY session. Any Throwable (also UnsatisfiedLinkError) stays in the session state. */
+    private fun launchSession(forceSystemShell: Boolean = false) {
+        sessionJob = scope.launch {
+            try {
+                runSession(forceSystemShell)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                val current = fd
+                fd = -1
+                if (current >= 0) {
+                    try {
+                        NativePty.close(current)
+                    } catch (_: Throwable) {
+                    }
+                }
+                sessionJob = null
+                _session.update {
+                    it.copy(
+                        isRunning = false,
+                        message = "Shell failed: ${t.message ?: t.javaClass.simpleName}",
+                    )
+                }
+            }
+        }
     }
 
     private suspend fun runSession(forceSystemShell: Boolean = false) {
@@ -125,8 +156,14 @@ class PtyTerminalRepository(
 
         // Mirror emulator CWD into the session state when the shell reports OSC 7.
         val cwdJob = scope.launch {
-            emulator.currentWorkingDirectory.collect { cwd ->
-                if (cwd != null) _session.update { it.copy(cwd = cwd) }
+            try {
+                emulator.currentWorkingDirectory.collect { cwd ->
+                    if (cwd != null) _session.update { it.copy(cwd = cwd) }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                // CWD in the status strip is optional.
             }
         }
 
@@ -137,7 +174,9 @@ class PtyTerminalRepository(
                 if (n <= 0) break
                 emulator.processOutput(String(buffer, 0, n, Charsets.UTF_8))
             }
-        } catch (_: Exception) {
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Throwable) {
             // Fall through to exit handling.
         } finally {
             cwdJob.cancel()
@@ -194,13 +233,13 @@ class PtyTerminalRepository(
                 if (link.exists()) link.delete()
                 // Symlink target is the nativeLibraryDir binary (never a copy in writable storage).
                 android.system.Os.symlink(busybox.absolutePath, link.absolutePath)
-            } catch (_: Exception) {
+            } catch (_: Throwable) {
                 // Best effort.
             }
         }
         try {
             stamp.writeText(expected)
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             // Best effort.
         }
     }
@@ -214,8 +253,8 @@ class PtyTerminalRepository(
         if (current < 0) return
         try {
             NativePty.write(current, bytes, 0, bytes.size)
-        } catch (_: Exception) {
-            // Shell may have exited between checks.
+        } catch (_: Throwable) {
+            // Shell may have exited between checks, or libpty is missing.
         }
     }
 
@@ -227,13 +266,13 @@ class PtyTerminalRepository(
         scope.launch {
             try {
                 emulator.resize(rows, cols)
-            } catch (_: Exception) {
+            } catch (_: Throwable) {
             }
             val current = fd
             if (current >= 0) {
                 try {
                     NativePty.resize(current, rows, cols)
-                } catch (_: Exception) {
+                } catch (_: Throwable) {
                 }
             }
         }

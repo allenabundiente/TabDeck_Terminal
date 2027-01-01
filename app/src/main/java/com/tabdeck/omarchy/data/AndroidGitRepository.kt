@@ -5,6 +5,8 @@ import com.tabdeck.omarchy.model.GitCommit
 import com.tabdeck.omarchy.model.GitFileChange
 import com.tabdeck.omarchy.model.GitPanelState
 import com.tabdeck.omarchy.model.GitStatus
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -40,7 +42,11 @@ class AndroidGitRepository(
     private val secrets: SecretStore,
 ) : GitRepository {
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    // JGit is a big native-like dependency: a LinkageError (for example
+    // NoSuchMethodError on an old Android version) must never kill the process.
+    private val scope = CoroutineScope(
+        SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, _ -> },
+    )
 
     private val _status = MutableStateFlow(GitStatus(error = "No repository yet. Tap INIT."))
     override val status: StateFlow<GitStatus> = _status.asStateFlow()
@@ -117,13 +123,16 @@ class AndroidGitRepository(
                     )
                 }
             }
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
+            if (e is CancellationException) throw e
             val status = GitStatus(error = e.message ?: "Git error")
             _status.value = status
             _state.update {
                 it.copy(
                     status = status,
-                    initialized = hasRepo(),
+                    initialized = false,
+                    changes = emptyList(),
+                    log = emptyList(),
                     message = "Error: ${e.message ?: e.javaClass.simpleName}",
                     remoteUrl = remote,
                     hasToken = hasToken,
@@ -139,7 +148,9 @@ class AndroidGitRepository(
             _state.update { it.copy(busy = true, message = null) }
             val message = try {
                 block()
-            } catch (e: Exception) {
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
                 "Error: ${e.message ?: e.javaClass.simpleName}"
             }
             _state.update { it.copy(busy = false, message = message) }
@@ -148,10 +159,34 @@ class AndroidGitRepository(
     }
 
     override suspend fun initialize() = launchAction {
-        if (hasRepo()) return@launchAction "Repository already exists"
+        val replaced = if (hasRepo()) {
+            val readable = try {
+                Git.open(workDir).use { true }
+            } catch (e: Throwable) {
+                if (e is CancellationException) throw e
+                false
+            }
+            if (readable) return@launchAction "Repository already exists"
+            // A broken or half-written .git (for example from a failed init)
+            // would block every later start, so replace it.
+            File(workDir, ".git").deleteRecursively()
+            true
+        } else {
+            false
+        }
         workDir.mkdirs()
-        Git.init().setDirectory(workDir).call().close()
-        "Initialized empty repository in workspace"
+        try {
+            Git.init().setDirectory(workDir).call().close()
+        } catch (e: Throwable) {
+            // Do not leave a partial .git behind if init fails.
+            File(workDir, ".git").deleteRecursively()
+            throw e
+        }
+        if (replaced) {
+            "Replaced unreadable .git with a new empty repository"
+        } else {
+            "Initialized empty repository in workspace"
+        }
     }
 
     override suspend fun stage(path: String) = launchAction {
@@ -206,7 +241,8 @@ class AndroidGitRepository(
         _state.update { it.copy(selectedPath = path, diff = "Building diff...") }
         val text = try {
             if (hasRepo()) computeDiff(path) else "No repository"
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
+            if (e is CancellationException) throw e
             "Diff failed: ${e.message ?: e.javaClass.simpleName}"
         }
         _state.update { it.copy(diff = text) }
@@ -286,7 +322,8 @@ class AndroidGitRepository(
                         cfg.setString("remote", "origin", "url", clean)
                         cfg.save()
                     }
-                } catch (_: Exception) {
+                } catch (e: Throwable) {
+                    if (e is CancellationException) throw e
                     // Remote is still saved in app settings; JGit can push to the URL directly.
                 }
             }
