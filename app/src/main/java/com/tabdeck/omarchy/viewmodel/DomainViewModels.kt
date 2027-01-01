@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.johnan.terminal.core.ArrowDirection
 import com.tabdeck.omarchy.OmarchyApp
 import com.tabdeck.omarchy.model.FileBrowserState
+import com.tabdeck.omarchy.model.GitPanelState
 import com.tabdeck.omarchy.model.GitStatus
 import com.tabdeck.omarchy.model.PingResult
 import com.tabdeck.omarchy.model.SystemTelemetry
@@ -141,11 +142,22 @@ class TerminalViewModel(application: Application) : AndroidViewModel(application
     fun restart() = repository.restart()
 }
 
-// Git and vault ViewModels stay on honest stubs until their phases.
-class GitViewModel(
-    application: Application,
-) : AndroidViewModel(application) {
-    val status: StateFlow<GitStatus> = (application as OmarchyApp).container.gitRepository.status
+class GitViewModel(application: Application) : AndroidViewModel(application) {
+    private val repository = (application as OmarchyApp).container.gitRepository
+    val status: StateFlow<GitStatus> = repository.status
+    val state: StateFlow<GitPanelState> = repository.state
+
+    fun refresh() = viewModelScope.launch { repository.refresh() }
+    fun initialize() = viewModelScope.launch { repository.initialize() }
+    fun stage(path: String) = viewModelScope.launch { repository.stage(path) }
+    fun unstage(path: String) = viewModelScope.launch { repository.unstage(path) }
+    fun commit(message: String) = viewModelScope.launch { repository.commit(message) }
+    fun showDiff(path: String) = viewModelScope.launch { repository.showDiff(path) }
+    fun setRemote(url: String) = viewModelScope.launch { repository.setRemote(url) }
+    fun saveToken(token: String) = viewModelScope.launch { repository.saveToken(token) }
+    fun clearToken() = viewModelScope.launch { repository.clearToken() }
+    fun push() = viewModelScope.launch { repository.push() }
+    fun pull() = viewModelScope.launch { repository.pull() }
 }
 
 class VaultViewModel(

@@ -67,6 +67,7 @@ fun OmarchyTabRoot(deckViewModel: DeckViewModel) {
     val pinging by wifiVm.pinging.collectAsStateWithLifecycle()
     val files by filesVm.state.collectAsStateWithLifecycle()
     val git by gitVm.status.collectAsStateWithLifecycle()
+    val gitPanel by gitVm.state.collectAsStateWithLifecycle()
     val terminal by terminalVm.session.collectAsStateWithLifecycle()
     val vault by vaultVm.vault.collectAsStateWithLifecycle()
 
@@ -117,7 +118,7 @@ fun OmarchyTabRoot(deckViewModel: DeckViewModel) {
                             },
                         )
                         DeckMode.FOCUS_SHELL -> FocusShellScreen(state, terminal, terminalVm)
-                        DeckMode.INSPECTOR -> InspectorScreen(filesVm, files, git)
+                        DeckMode.INSPECTOR -> InspectorScreen(filesVm, files, gitVm, gitPanel)
                         DeckMode.SUBROUTINE -> SubroutineScreen(vault)
                     }
                 }

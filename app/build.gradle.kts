@@ -37,6 +37,8 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
+        // JGit uses Java 11+ APIs such as InputStream.readNBytes; desugaring backports them to API 26.
+        isCoreLibraryDesugaringEnabled = true
     }
 
     buildFeatures {
@@ -49,6 +51,11 @@ android {
         jniLibs {
             useLegacyPackaging = true
         }
+        resources {
+            // JGit core and its HTTP transport both ship this OSGi resource.
+            pickFirsts += "OSGI-INF/l10n/plugin.properties"
+            excludes += "META-INF/DEPENDENCIES"
+        }
     }
 }
 
@@ -59,6 +66,8 @@ kotlin {
 }
 
 dependencies {
+    coreLibraryDesugaring(libs.desugar.jdk.libs.nio)
+
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
@@ -66,6 +75,8 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kmp.terminal.core)
     implementation(libs.kmp.terminal.ui)
+    implementation(libs.jgit.core)
+    implementation(libs.jgit.http.apache)
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)

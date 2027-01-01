@@ -52,9 +52,36 @@ data class GitStatus(
     val error: String? = null,
 ) {
     companion object {
-        val UNAVAILABLE = GitStatus(error = "Git backend arrives in Phase 4")
+        val UNAVAILABLE = GitStatus(error = "Reading repository")
     }
 }
+
+data class GitFileChange(
+    val path: String,
+    /** A = added, M = modified, D = deleted, U = untracked */
+    val code: String,
+    val staged: Boolean,
+)
+
+data class GitCommit(
+    val id: String,
+    val message: String,
+    val author: String,
+    val timeMillis: Long,
+)
+
+data class GitPanelState(
+    val status: GitStatus = GitStatus.UNAVAILABLE,
+    val initialized: Boolean = false,
+    val changes: List<GitFileChange> = emptyList(),
+    val selectedPath: String? = null,
+    val diff: String = "",
+    val log: List<GitCommit> = emptyList(),
+    val remoteUrl: String = "",
+    val hasToken: Boolean = false,
+    val busy: Boolean = false,
+    val message: String? = null,
+)
 
 // ---------------------------------------------------------------- Telemetry
 

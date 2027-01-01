@@ -3,6 +3,7 @@ package com.tabdeck.omarchy.domain
 import android.net.Uri
 import com.johnan.terminal.core.TerminalEmulator
 import com.tabdeck.omarchy.model.FileBrowserState
+import com.tabdeck.omarchy.model.GitPanelState
 import com.tabdeck.omarchy.model.GitStatus
 import com.tabdeck.omarchy.model.PingResult
 import com.tabdeck.omarchy.model.SystemTelemetry
@@ -43,6 +44,18 @@ interface FilesRepository {
 
 interface GitRepository {
     val status: StateFlow<GitStatus>
+    val state: StateFlow<GitPanelState>
+    suspend fun refresh()
+    suspend fun initialize()
+    suspend fun stage(path: String)
+    suspend fun unstage(path: String)
+    suspend fun commit(message: String)
+    suspend fun showDiff(path: String)
+    suspend fun setRemote(url: String)
+    suspend fun saveToken(token: String)
+    suspend fun clearToken()
+    suspend fun push()
+    suspend fun pull()
 }
 
 interface TerminalRepository {
@@ -60,10 +73,6 @@ interface VaultRepository {
 }
 
 // ---------------------------------------------------------------- Stubs used until later phases
-
-class UnavailableGitRepository : GitRepository {
-    override val status: StateFlow<GitStatus> = MutableStateFlow(GitStatus.UNAVAILABLE)
-}
 
 class UnavailableVaultRepository : VaultRepository {
     override val vault: StateFlow<VaultState> = MutableStateFlow(VaultState())

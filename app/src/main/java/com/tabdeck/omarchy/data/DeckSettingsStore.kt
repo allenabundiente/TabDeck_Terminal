@@ -25,6 +25,13 @@ class DeckSettingsStore(context: Context) {
             prefs.edit().putBoolean(KEY_LEGIBILITY, value).apply()
         }
 
+    /** HTTPS remote URL for the workspace repository (not a secret). */
+    var gitRemote: String?
+        get() = prefs.getString(KEY_GIT_REMOTE, null)
+        set(value) {
+            prefs.edit().putString(KEY_GIT_REMOTE, value).apply()
+        }
+
     /** Returns the default bindings with any saved per-command overrides applied. */
     fun loadKeymap(): Keymap {
         val result = DefaultKeymap.bindings.toMutableMap()
@@ -52,6 +59,7 @@ class DeckSettingsStore(context: Context) {
         const val PREFS_NAME = "deck_settings"
         const val KEY_THEME = "theme_id"
         const val KEY_LEGIBILITY = "legibility"
+        const val KEY_GIT_REMOTE = "git_remote"
         const val KEYMAP_PREFIX = "keymap."
     }
 }
