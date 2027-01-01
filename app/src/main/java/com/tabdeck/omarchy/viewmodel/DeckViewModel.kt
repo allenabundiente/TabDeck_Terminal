@@ -3,13 +3,13 @@ package com.tabdeck.omarchy.viewmodel
 import android.app.Application
 import android.view.KeyEvent
 import androidx.lifecycle.AndroidViewModel
+import com.tabdeck.omarchy.OmarchyApp
 import com.tabdeck.omarchy.data.DeckSettingsStore
 import com.tabdeck.omarchy.input.KeyChord
 import com.tabdeck.omarchy.input.KeyCommand
 import com.tabdeck.omarchy.input.Keymap
 import com.tabdeck.omarchy.model.DeckMode
 import com.tabdeck.omarchy.theme.DeckTheme
-import com.tabdeck.omarchy.theme.DeckThemes
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -21,7 +21,7 @@ import kotlinx.coroutines.flow.update
 /** Shell-level UI state. Everything visual can be derived from this plus a DeckTheme. */
 data class ShellUiState(
     val mode: DeckMode = DeckMode.DECK,
-    val theme: DeckTheme = DeckThemes.default,
+    val theme: DeckTheme,
     val legibility: Boolean = false,
     val hubOpen: Boolean = false,
     val keymap: Keymap = emptyMap(),
@@ -29,11 +29,13 @@ data class ShellUiState(
 
 class DeckViewModel(application: Application) : AndroidViewModel(application) {
 
+    private val container = (application as OmarchyApp).container
     private val store = DeckSettingsStore(application)
+    private val packStore = container.themePackStore
 
     private val _uiState = MutableStateFlow(
         ShellUiState(
-            theme = DeckThemes.byId(store.themeId),
+            theme = packStore.resolve(store.themeId),
             legibility = store.legibility,
             keymap = store.loadKeymap(),
         )
@@ -94,16 +96,41 @@ class DeckViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(legibility = next) }
     }
 
+    fun allThemes(): List<DeckTheme> = packStore.allThemes()
+
     fun cycleTheme() {
-        val next = DeckThemes.next(_uiState.value.theme.id)
-        store.themeId = next.id
-        _uiState.update { it.copy(theme = next) }
+        val themes = allThemes()
+        val index = themes.indexOfFirst { it.id == _uiState.value.theme.id }
+        val next = if (index < 0) themes.first() else themes[(index + 1) % themes.size]
+        applyTheme(next)
     }
 
     fun setTheme(themeId: String) {
-        val theme = DeckThemes.byId(themeId)
+        applyTheme(packStore.resolve(themeId))
+    }
+
+    private fun applyTheme(theme: DeckTheme) {
         store.themeId = theme.id
         _uiState.update { it.copy(theme = theme) }
+    }
+
+    /** Reloads JSON theme packs from .deck/themes and re-applies the active theme. */
+    fun reloadThemes() {
+        val refreshed = packStore.resolve(_uiState.value.theme.id)
+        _uiState.update { it.copy(theme = refreshed) }
+    }
+
+    /** Writes the current theme as an editable JSON pack. Returns a status message. */
+    fun exportThemePack(themeId: String): String {
+        val theme = allThemes().firstOrNull { it.id == themeId }
+            ?: return "Theme not found: $themeId"
+        return try {
+            val file = packStore.save(theme)
+            reloadThemes()
+            "Theme pack saved: ${file.absolutePath}"
+        } catch (e: Exception) {
+            "Theme export failed: ${e.message ?: "error"}"
+        }
     }
 
     fun setBinding(command: KeyCommand, chord: KeyChord) {

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -24,12 +25,25 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.tabdeck.omarchy.theme.CornerStyle
 
-/** Sharp-edged HUD panel. Tokens come from DeckTheme only. */
+/** Panel shape from the active theme chrome (sharp or cut corner). */
+@Composable
+fun deckShape(): Shape {
+    val chrome = LocalDeckTheme.current.chrome
+    return if (chrome.cornerStyle == CornerStyle.CutCorner) {
+        CutCornerShape(topStart = 9.dp, bottomEnd = 9.dp)
+    } else {
+        RectangleShape
+    }
+}
+
+/** HUD panel. Shape, stroke, crop marks and colors come from DeckTheme only. */
 @Composable
 fun HudPanel(
     title: String,
@@ -39,10 +53,11 @@ fun HudPanel(
 ) {
     val theme = LocalDeckTheme.current
     val colors = LocalDeckColors.current
+    val shape = deckShape()
     Box(
         modifier = modifier
-            .background(colors.surface, RectangleShape)
-            .border(theme.chrome.borderStrokeDp.dp, colors.border, RectangleShape)
+            .background(colors.surface, shape)
+            .border(theme.chrome.borderStrokeDp.dp, colors.border, shape)
     ) {
         Column(Modifier.fillMaxWidth().padding(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -64,6 +79,24 @@ fun HudPanel(
             }
             Spacer(Modifier.height(8.dp))
             content()
+        }
+        if (theme.chrome.cropMarks || theme.chrome.bracketCorners) {
+            Canvas(Modifier.matchParentSize()) {
+                val len = 8.dp.toPx()
+                val stroke = 1.dp.toPx()
+                val markColor = colors.accentPrimary.copy(alpha = 0.7f)
+                val w = size.width
+                val h = size.height
+                // Top-left, top-right, bottom-left, bottom-right crop marks.
+                drawLine(markColor, Offset(0f, 0f), Offset(len, 0f), stroke)
+                drawLine(markColor, Offset(0f, 0f), Offset(0f, len), stroke)
+                drawLine(markColor, Offset(w, 0f), Offset(w - len, 0f), stroke)
+                drawLine(markColor, Offset(w, 0f), Offset(w, len), stroke)
+                drawLine(markColor, Offset(0f, h), Offset(len, h), stroke)
+                drawLine(markColor, Offset(0f, h), Offset(0f, h - len), stroke)
+                drawLine(markColor, Offset(w, h), Offset(w - len, h), stroke)
+                drawLine(markColor, Offset(w, h), Offset(w, h - len), stroke)
+            }
         }
     }
 }
@@ -107,15 +140,16 @@ fun DeckButton(
     enabled: Boolean = true,
 ) {
     val colors = LocalDeckColors.current
+    val shape = deckShape()
     val interaction = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
             .defaultMinSize(minHeight = 38.dp)
             .background(
                 if (selected) accent.copy(alpha = 0.18f) else colors.surface,
-                RectangleShape,
+                shape,
             )
-            .border(1.dp, if (selected) accent else colors.border, RectangleShape)
+            .border(1.dp, if (selected) accent else colors.border, shape)
             .clickable(
                 interactionSource = interaction,
                 indication = null,

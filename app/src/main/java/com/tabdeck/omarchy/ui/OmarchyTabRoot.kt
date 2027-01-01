@@ -4,6 +4,7 @@ import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -23,6 +24,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -119,6 +123,15 @@ fun OmarchyTabRoot(deckViewModel: DeckViewModel) {
                 deckViewModel.setTheme(action.payload)
                 closeHub()
             }
+            HubActionType.EXPORT_THEME -> {
+                hubVm.setNotice(deckViewModel.exportThemePack(action.payload))
+                hubVm.refresh()
+            }
+            HubActionType.RELOAD_THEMES -> {
+                deckViewModel.reloadThemes()
+                hubVm.refresh()
+                hubVm.setNotice("Theme packs reloaded")
+            }
             HubActionType.PING -> {
                 wifiVm.runPing()
                 deckViewModel.selectMode(DeckMode.DECK)
@@ -161,6 +174,7 @@ fun OmarchyTabRoot(deckViewModel: DeckViewModel) {
     CompositionLocalProvider(
         LocalDeckTheme provides state.theme,
         LocalDeckColors provides colors,
+        LocalDeckLegibility provides state.legibility,
     ) {
         Box(Modifier.fillMaxSize().background(colors.background)) {
             Column(Modifier.fillMaxSize().safeDrawingPadding()) {
@@ -200,6 +214,7 @@ fun OmarchyTabRoot(deckViewModel: DeckViewModel) {
                     onCommand = { command -> deckViewModel.perform(command) },
                 )
             }
+            DeckFxOverlay()
             if (state.hubOpen) {
                 HubOverlay(
                     state = state,
@@ -210,6 +225,37 @@ fun OmarchyTabRoot(deckViewModel: DeckViewModel) {
                     onAction = { action -> runHubAction(action) },
                     onClose = closeHub,
                 )
+            }
+        }
+    }
+}
+
+/** GPU-cheap CRT FX: scanlines and vignette. Disabled in legibility mode. */
+@Composable
+private fun DeckFxOverlay() {
+    val theme = LocalDeckTheme.current
+    val legibility = LocalDeckLegibility.current
+    val colors = LocalDeckColors.current
+    if (legibility) return
+    val scanAlpha = theme.fx.scanlineAlpha.coerceIn(0f, 0.08f)
+    if (scanAlpha <= 0f && !theme.fx.vignetteEnabled) return
+    Canvas(Modifier.fillMaxSize()) {
+        if (theme.fx.vignetteEnabled) {
+            drawRect(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f)),
+                    center = Offset(size.width / 2f, size.height / 2f),
+                    radius = size.maxDimension * 0.72f,
+                ),
+            )
+        }
+        if (scanAlpha > 0f) {
+            val step = 3.dp.toPx()
+            val line = colors.accentPrimary.copy(alpha = scanAlpha)
+            var y = 0f
+            while (y < size.height) {
+                drawLine(line, Offset(0f, y), Offset(size.width, y), strokeWidth = 1f)
+                y += step
             }
         }
     }

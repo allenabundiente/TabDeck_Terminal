@@ -24,6 +24,7 @@ class AppContainer(context: Context) {
     private val settings = DeckSettingsStore(context)
     private val secrets = SecretStore(context)
     val gitRepository: GitRepository = AndroidGitRepository(workspaceDir, settings, secrets)
+    val themePackStore: ThemePackStore = ThemePackStore(File(deckDir, "themes"))
 
     // Replaced by a real implementation in Phase 7 (vault).
     val vaultRepository: VaultRepository = UnavailableVaultRepository()

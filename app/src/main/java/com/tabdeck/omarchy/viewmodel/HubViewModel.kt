@@ -7,7 +7,7 @@ import com.tabdeck.omarchy.OmarchyApp
 import com.tabdeck.omarchy.model.DeckMode
 import com.tabdeck.omarchy.model.HubAction
 import com.tabdeck.omarchy.model.HubActionType
-import com.tabdeck.omarchy.theme.DeckThemes
+import com.tabdeck.omarchy.theme.DeckTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -34,14 +34,15 @@ class HubViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _scripts = MutableStateFlow<List<File>>(emptyList())
     private val _folders = MutableStateFlow<List<String>>(emptyList())
+    private val _themes = MutableStateFlow<List<DeckTheme>>(container.themePackStore.allThemes())
 
     /** User-visible notice shown by the hub (for example ACCESS GRANTED in Phase 7). */
     private val _notice = MutableStateFlow<String?>(null)
     val notice: StateFlow<String?> = _notice.asStateFlow()
 
-    val actions: StateFlow<List<HubAction>> = combine(_scripts, _folders) { scripts, folders ->
-        buildActions(scripts, folders)
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, buildActions(emptyList(), emptyList()))
+    val actions: StateFlow<List<HubAction>> = combine(_scripts, _folders, _themes) { scripts, folders, themes ->
+        buildActions(scripts, folders, themes)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, buildActions(emptyList(), emptyList(), _themes.value))
 
     init {
         viewModelScope.launch { ensureStarterScript() }
@@ -62,6 +63,7 @@ class HubViewModel(application: Application) : AndroidViewModel(application) {
 
     fun refresh() {
         viewModelScope.launch {
+            val themes = withContext(Dispatchers.IO) { container.themePackStore.allThemes() }
             val (scripts, folders) = withContext(Dispatchers.IO) {
                 scriptsDir.mkdirs()
                 val scripts = (scriptsDir.listFiles() ?: emptyArray())
@@ -76,6 +78,7 @@ class HubViewModel(application: Application) : AndroidViewModel(application) {
             }
             _scripts.value = scripts
             _folders.value = folders
+            _themes.value = themes
         }
     }
 
@@ -89,7 +92,7 @@ class HubViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun buildActions(scripts: List<File>, folders: List<String>): List<HubAction> {
+    private fun buildActions(scripts: List<File>, folders: List<String>, themes: List<DeckTheme>): List<HubAction> {
         val list = mutableListOf<HubAction>()
         list += HubAction(
             id = "mode_deck", title = "Deck view",
@@ -136,13 +139,30 @@ class HubViewModel(application: Application) : AndroidViewModel(application) {
             subtitle = "Next skin: Cyan, Amber, Red",
             category = "THEME", type = HubActionType.CYCLE_THEME,
         )
-        DeckThemes.presets.forEach { theme ->
+        themes.forEach { theme ->
             list += HubAction(
                 id = "theme_${theme.id}",
                 title = "Theme: ${theme.displayName}",
                 subtitle = "Apply this skin",
                 category = "THEME",
                 type = HubActionType.SET_THEME,
+                payload = theme.id,
+            )
+        }
+        list += HubAction(
+            id = "theme_reload",
+            title = "Reload theme packs",
+            subtitle = "Read JSON skins from .deck/themes/*.json",
+            category = "THEME",
+            type = HubActionType.RELOAD_THEMES,
+        )
+        themes.forEach { theme ->
+            list += HubAction(
+                id = "theme_export_${theme.id}",
+                title = "Export theme JSON: ${theme.displayName}",
+                subtitle = "Write .deck/themes/${theme.id}.json to edit or share",
+                category = "THEME",
+                type = HubActionType.EXPORT_THEME,
                 payload = theme.id,
             )
         }

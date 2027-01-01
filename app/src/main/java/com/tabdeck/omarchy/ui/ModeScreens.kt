@@ -16,7 +16,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -179,7 +183,7 @@ fun DeckScreen(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Spacer(Modifier.height(4.dp))
-                    PreviewBody(preview, modifier = Modifier.fillMaxWidth().weight(1f))
+                    PreviewBody(preview, modifier = Modifier.fillMaxWidth().weight(1f), tinted = true)
                 }
             }
         }
@@ -187,15 +191,27 @@ fun DeckScreen(
 }
 
 @Composable
-fun PreviewBody(preview: FilePreview, modifier: Modifier = Modifier, maxLines: Int = Int.MAX_VALUE) {
+fun PreviewBody(
+    preview: FilePreview,
+    modifier: Modifier = Modifier,
+    maxLines: Int = Int.MAX_VALUE,
+    tinted: Boolean = false,
+) {
     val colors = LocalDeckColors.current
+    val theme = LocalDeckTheme.current
     val bitmap = preview.bitmap
+    val phosphor = remember(colors.accentPrimary, theme.fx.phosphorTintStrength) {
+        lerp(Color.White, colors.accentPrimary, theme.fx.phosphorTintStrength.coerceIn(0f, 1f))
+    }
     when (preview.kind) {
         PreviewKind.IMAGE -> if (bitmap != null) {
             Image(
                 bitmap = remember(bitmap) { bitmap.asImageBitmap() },
                 contentDescription = "Image preview ${preview.path}",
                 contentScale = ContentScale.Fit,
+                colorFilter = if (tinted && theme.fx.phosphorTintStrength > 0f) {
+                    ColorFilter.tint(phosphor, BlendMode.Modulate)
+                } else null,
                 modifier = modifier,
             )
         } else {

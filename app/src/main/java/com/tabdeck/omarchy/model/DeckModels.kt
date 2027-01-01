@@ -149,6 +149,8 @@ enum class HubActionType {
     TOGGLE_LEGIBILITY,
     CYCLE_THEME,
     SET_THEME,
+    EXPORT_THEME,
+    RELOAD_THEMES,
     PING,
     TELEMETRY,
     GIT_PANEL,

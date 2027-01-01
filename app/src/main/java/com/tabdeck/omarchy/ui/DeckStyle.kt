@@ -54,6 +54,7 @@ fun deckColors(theme: DeckTheme, legibility: Boolean): DeckColors {
 
 val LocalDeckTheme = staticCompositionLocalOf { DeckThemes.default }
 val LocalDeckColors = staticCompositionLocalOf { deckColors(DeckThemes.default, false) }
+val LocalDeckLegibility = staticCompositionLocalOf { false }
 
 fun deckText(
     color: Color,
