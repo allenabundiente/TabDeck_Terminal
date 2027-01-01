@@ -142,6 +142,34 @@ data class TerminalSessionState(
     }
 }
 
+// ---------------------------------------------------------------- Command Hub
+
+enum class HubActionType {
+    MODE,
+    TOGGLE_LEGIBILITY,
+    CYCLE_THEME,
+    SET_THEME,
+    PING,
+    TELEMETRY,
+    GIT_PANEL,
+    OPEN_FOLDER,
+    TERMINAL_CLEAR,
+    RESTART_SHELL,
+    INJECT,
+    SCRIPT,
+    SUBROUTINE,
+}
+
+data class HubAction(
+    val id: String,
+    val title: String,
+    val subtitle: String,
+    val category: String,
+    val type: HubActionType,
+    val payload: String = "",
+    val shortcut: String? = null,
+)
+
 // ---------------------------------------------------------------- Vault / Subroutines
 
 enum class Subroutine(val id: String, val title: String) {

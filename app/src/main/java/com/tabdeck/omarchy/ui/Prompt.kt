@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -29,6 +31,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
@@ -43,6 +46,7 @@ fun PromptField(
     modifier: Modifier = Modifier,
     focusRequester: FocusRequester? = null,
     password: Boolean = false,
+    onGo: (() -> Unit)? = null,
 ) {
     val colors = LocalDeckColors.current
     val base = Modifier
@@ -56,6 +60,8 @@ fun PromptField(
         onValueChange = onValueChange,
         singleLine = true,
         visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
+        keyboardOptions = KeyboardOptions(imeAction = if (onGo != null) ImeAction.Go else ImeAction.Default),
+        keyboardActions = KeyboardActions(onGo = { onGo?.invoke() }),
         textStyle = deckText(colors.textPrimary, sizeSp = 11f),
         cursorBrush = SolidColor(colors.accentPrimary),
         modifier = modifier.then(fieldModifier),

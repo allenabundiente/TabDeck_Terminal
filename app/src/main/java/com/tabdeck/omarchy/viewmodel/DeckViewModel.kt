@@ -100,6 +100,12 @@ class DeckViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(theme = next) }
     }
 
+    fun setTheme(themeId: String) {
+        val theme = DeckThemes.byId(themeId)
+        store.themeId = theme.id
+        _uiState.update { it.copy(theme = theme) }
+    }
+
     fun setBinding(command: KeyCommand, chord: KeyChord) {
         store.saveBinding(command, chord)
         _uiState.update { it.copy(keymap = it.keymap + (command to chord)) }
