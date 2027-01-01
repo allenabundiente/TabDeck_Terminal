@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -76,6 +77,12 @@ fun OmarchyTabRoot(deckViewModel: DeckViewModel) {
         wifiVm.refresh()
     }
 
+    LaunchedEffect(deckViewModel, terminalVm) {
+        deckViewModel.events.collect { command ->
+            if (command == KeyCommand.CLEAR_TERMINAL) terminalVm.clear()
+        }
+    }
+
     val colors = remember(state.theme, state.legibility) { deckColors(state.theme, state.legibility) }
 
     CompositionLocalProvider(
@@ -96,6 +103,7 @@ fun OmarchyTabRoot(deckViewModel: DeckViewModel) {
                             latencyHistory = latencyHistory,
                             files = files,
                             terminal = terminal,
+                            terminalVm = terminalVm,
                             onPing = { wifiVm.runPing() },
                             onRequestWifiPermission = {
                                 val permissions = mutableListOf(
@@ -108,7 +116,7 @@ fun OmarchyTabRoot(deckViewModel: DeckViewModel) {
                                 wifiPermissionLauncher.launch(permissions.toTypedArray())
                             },
                         )
-                        DeckMode.FOCUS_SHELL -> FocusShellScreen(state, terminal)
+                        DeckMode.FOCUS_SHELL -> FocusShellScreen(state, terminal, terminalVm)
                         DeckMode.INSPECTOR -> InspectorScreen(filesVm, files, git)
                         DeckMode.SUBROUTINE -> SubroutineScreen(vault)
                     }

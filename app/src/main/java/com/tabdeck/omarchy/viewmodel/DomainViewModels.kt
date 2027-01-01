@@ -4,6 +4,7 @@ import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.johnan.terminal.core.ArrowDirection
 import com.tabdeck.omarchy.OmarchyApp
 import com.tabdeck.omarchy.model.FileBrowserState
 import com.tabdeck.omarchy.model.GitStatus
@@ -113,17 +114,38 @@ class FilesViewModel(application: Application) : AndroidViewModel(application) {
     fun clearError() = viewModelScope.launch { repository.clearError() }
 }
 
-// Git, terminal and vault ViewModels stay on honest stubs until their phases.
+class TerminalViewModel(application: Application) : AndroidViewModel(application) {
+    private val repository = (application as OmarchyApp).container.terminalRepository
+    val session: StateFlow<TerminalSessionState> = repository.session
+    val emulator = repository.emulator
+
+    init {
+        repository.start()
+    }
+
+    fun write(data: String) = repository.write(data)
+
+    fun sendArrow(direction: ArrowDirection, shift: Boolean) {
+        val letter = when (direction) {
+            ArrowDirection.UP -> "A"
+            ArrowDirection.DOWN -> "B"
+            ArrowDirection.RIGHT -> "C"
+            ArrowDirection.LEFT -> "D"
+        }
+        // xterm modifier 2 = shift.
+        repository.write(if (shift) "\u001b[1;2$letter" else "\u001b[$letter")
+    }
+
+    fun resize(rows: Int, cols: Int) = repository.resize(rows, cols)
+    fun clear() = repository.clear()
+    fun restart() = repository.restart()
+}
+
+// Git and vault ViewModels stay on honest stubs until their phases.
 class GitViewModel(
     application: Application,
 ) : AndroidViewModel(application) {
     val status: StateFlow<GitStatus> = (application as OmarchyApp).container.gitRepository.status
-}
-
-class TerminalViewModel(
-    application: Application,
-) : AndroidViewModel(application) {
-    val session: StateFlow<TerminalSessionState> = (application as OmarchyApp).container.terminalRepository.session
 }
 
 class VaultViewModel(

@@ -6,7 +6,6 @@ import com.tabdeck.omarchy.domain.GitRepository
 import com.tabdeck.omarchy.domain.TelemetryRepository
 import com.tabdeck.omarchy.domain.TerminalRepository
 import com.tabdeck.omarchy.domain.UnavailableGitRepository
-import com.tabdeck.omarchy.domain.UnavailableTerminalRepository
 import com.tabdeck.omarchy.domain.UnavailableVaultRepository
 import com.tabdeck.omarchy.domain.VaultRepository
 import com.tabdeck.omarchy.domain.WifiRepository
@@ -21,9 +20,9 @@ class AppContainer(context: Context) {
     val telemetryRepository: TelemetryRepository = AndroidTelemetryRepository(context)
     val wifiRepository: WifiRepository = AndroidWifiRepository(context)
     val filesRepository: FilesRepository = WorkspaceFilesRepository(context, workspaceDir)
+    val terminalRepository: TerminalRepository = PtyTerminalRepository(context, workspaceDir, deckDir)
 
-    // Replaced by real implementations in Phase 3 (terminal), Phase 4 (git), Phase 7 (vault).
+    // Replaced by real implementations in Phase 4 (git), Phase 7 (vault).
     val gitRepository: GitRepository = UnavailableGitRepository()
-    val terminalRepository: TerminalRepository = UnavailableTerminalRepository()
     val vaultRepository: VaultRepository = UnavailableVaultRepository()
 }

@@ -6,6 +6,7 @@ activityCompose = "1.13.1"
 lifecycle = "2.11.1"
 coreKtx = "1.20.0"
 coroutines = "1.10.2"
+kmpTerminal = "1.2.1"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -20,6 +21,8 @@ androidx-compose-ui-tooling = { group = "androidx.compose.ui", name = "ui-toolin
 androidx-compose-ui-tooling-preview = { group = "androidx.compose.ui", name = "ui-tooling-preview" }
 androidx-compose-foundation = { group = "androidx.compose.foundation", name = "foundation" }
 androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3" }
+kmp-terminal-core = { group = "io.github.johnan", name = "terminal-core", version.ref = "kmpTerminal" }
+kmp-terminal-ui = { group = "io.github.johnan", name = "terminal-ui", version.ref = "kmpTerminal" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

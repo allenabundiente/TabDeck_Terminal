@@ -1,6 +1,7 @@
 package com.tabdeck.omarchy.domain
 
 import android.net.Uri
+import com.johnan.terminal.core.TerminalEmulator
 import com.tabdeck.omarchy.model.FileBrowserState
 import com.tabdeck.omarchy.model.GitStatus
 import com.tabdeck.omarchy.model.PingResult
@@ -46,6 +47,12 @@ interface GitRepository {
 
 interface TerminalRepository {
     val session: StateFlow<TerminalSessionState>
+    val emulator: TerminalEmulator
+    fun start()
+    fun write(data: String)
+    fun resize(rows: Int, cols: Int)
+    fun clear()
+    fun restart()
 }
 
 interface VaultRepository {
@@ -56,10 +63,6 @@ interface VaultRepository {
 
 class UnavailableGitRepository : GitRepository {
     override val status: StateFlow<GitStatus> = MutableStateFlow(GitStatus.UNAVAILABLE)
-}
-
-class UnavailableTerminalRepository : TerminalRepository {
-    override val session: StateFlow<TerminalSessionState> = MutableStateFlow(TerminalSessionState.IDLE)
 }
 
 class UnavailableVaultRepository : VaultRepository {

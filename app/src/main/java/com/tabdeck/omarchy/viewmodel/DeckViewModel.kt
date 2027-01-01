@@ -10,8 +10,11 @@ import com.tabdeck.omarchy.input.Keymap
 import com.tabdeck.omarchy.model.DeckMode
 import com.tabdeck.omarchy.theme.DeckTheme
 import com.tabdeck.omarchy.theme.DeckThemes
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
@@ -36,6 +39,10 @@ class DeckViewModel(application: Application) : AndroidViewModel(application) {
         )
     )
     val uiState: StateFlow<ShellUiState> = _uiState.asStateFlow()
+
+    /** Commands that the shell forwards to another layer (terminal, hub, games). */
+    private val _events = MutableSharedFlow<KeyCommand>(extraBufferCapacity = 8)
+    val events: SharedFlow<KeyCommand> = _events.asSharedFlow()
 
     /**
      * Global key dispatcher, called from Activity.dispatchKeyEvent before the
@@ -66,7 +73,7 @@ class DeckViewModel(application: Application) : AndroidViewModel(application) {
             KeyCommand.MODE_FOCUS -> selectMode(DeckMode.FOCUS_SHELL)
             KeyCommand.MODE_INSPECTOR -> selectMode(DeckMode.INSPECTOR)
             KeyCommand.MODE_SUBROUTINE -> selectMode(DeckMode.SUBROUTINE)
-            KeyCommand.CLEAR_TERMINAL -> Unit // Wired to the PTY in Phase 3.
+            KeyCommand.CLEAR_TERMINAL -> _events.tryEmit(command)
             KeyCommand.TOGGLE_LEGIBILITY -> toggleLegibility()
             KeyCommand.CYCLE_THEME -> cycleTheme()
             KeyCommand.CLOSE_OR_EXIT -> onCloseOrExit()

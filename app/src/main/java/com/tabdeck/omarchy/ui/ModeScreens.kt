@@ -31,6 +31,7 @@ import com.tabdeck.omarchy.model.TerminalSessionState
 import com.tabdeck.omarchy.model.VaultState
 import com.tabdeck.omarchy.model.WifiDiagnostics
 import com.tabdeck.omarchy.viewmodel.ShellUiState
+import com.tabdeck.omarchy.viewmodel.TerminalViewModel
 import java.util.Locale
 
 @Composable
@@ -43,6 +44,7 @@ fun DeckScreen(
     latencyHistory: List<Float>,
     files: FileBrowserState,
     terminal: TerminalSessionState,
+    terminalVm: TerminalViewModel,
     onPing: () -> Unit,
     onRequestWifiPermission: () -> Unit,
 ) {
@@ -149,19 +151,12 @@ fun DeckScreen(
             HudPanel(
                 title = "TERMINAL // FOCUS SHELL",
                 modifier = Modifier.weight(1.1f).fillMaxSize(),
-                trailing = "PHASE 3",
+                trailing = if (terminal.isRunning) "LIVE PTY" else "OFFLINE",
             ) {
-                val colors = LocalDeckColors.current
-                Text(
-                    text = terminal.message,
-                    style = deckText(colors.textMuted, sizeSp = 11f),
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = "No PTY session is running yet. No shell output is simulated.",
-                    style = deckText(colors.textMuted, sizeSp = 10f),
+                TerminalPane(
+                    vm = terminalVm,
+                    compact = true,
+                    modifier = Modifier.fillMaxWidth().weight(1f),
                 )
             }
             HudPanel(
@@ -228,34 +223,46 @@ fun PreviewBody(preview: FilePreview, modifier: Modifier = Modifier, maxLines: I
 }
 
 @Composable
-fun FocusShellScreen(state: ShellUiState, terminal: TerminalSessionState) {
+fun FocusShellScreen(state: ShellUiState, terminal: TerminalSessionState, terminalVm: TerminalViewModel) {
     val colors = LocalDeckColors.current
     HudPanel(
         title = "FOCUS SHELL",
         modifier = Modifier.fillMaxSize().padding(10.dp),
-        trailing = "PHASE 3",
+        trailing = if (terminal.isRunning) (terminal.cwd ?: "running") else "offline",
     ) {
-        Column(Modifier.fillMaxWidth().weight(1f)) {
+        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             Text(
                 text = "OMARCHY-TAB // LOCAL SHELL",
-                style = deckText(colors.accentPrimary, sizeSp = 13f, bold = true, letterSpacingSp = 1.5f),
+                style = deckText(colors.accentPrimary, sizeSp = 12f, bold = true, letterSpacingSp = 1.5f),
+                modifier = Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = terminal.message,
-                style = deckText(colors.textPrimary, sizeSp = 12f),
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = "This pane becomes the PTY terminal in Phase 3. It uses the same DeckTheme palette.",
-                style = deckText(colors.textMuted, sizeSp = 11f),
-            )
+            terminal.lastExitCode?.let { code ->
+                Text(
+                    text = "EXIT $code  ",
+                    style = deckText(if (code == 0) colors.success else colors.warning, sizeSp = 10f, bold = true),
+                )
+            }
+            if (!terminal.isRunning) {
+                DeckButton(label = "RESTART", onClick = { terminalVm.restart() })
+            }
         }
+        Spacer(Modifier.height(6.dp))
+        TerminalPane(
+            vm = terminalVm,
+            modifier = Modifier.fillMaxWidth().weight(1f),
+        )
+        Spacer(Modifier.height(6.dp))
         Text(
-            text = keyHint(state, KeyCommand.MODE_FOCUS) + "  |  " +
+            text = "Tap terminal to type  |  " +
+                keyHint(state, KeyCommand.CLEAR_TERMINAL) + " clear  |  " +
+                keyHint(state, KeyCommand.MODE_FOCUS) + " focus  |  " +
                 keyHint(state, KeyCommand.TOGGLE_HUB) + " hub  |  " +
                 keyHint(state, KeyCommand.TOGGLE_LEGIBILITY) + " legibility",
             style = deckText(colors.textMuted, sizeSp = 10f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
