@@ -1,64 +1,133 @@
 package com.tabdeck.omarchy.viewmodel
 
-import androidx.lifecycle.ViewModel
-import com.tabdeck.omarchy.domain.FilesRepository
-import com.tabdeck.omarchy.domain.GitRepository
-import com.tabdeck.omarchy.domain.TelemetryRepository
-import com.tabdeck.omarchy.domain.TerminalRepository
-import com.tabdeck.omarchy.domain.UnavailableFilesRepository
-import com.tabdeck.omarchy.domain.UnavailableGitRepository
-import com.tabdeck.omarchy.domain.UnavailableTelemetryRepository
-import com.tabdeck.omarchy.domain.UnavailableTerminalRepository
-import com.tabdeck.omarchy.domain.UnavailableVaultRepository
-import com.tabdeck.omarchy.domain.UnavailableWifiRepository
-import com.tabdeck.omarchy.domain.VaultRepository
-import com.tabdeck.omarchy.domain.WifiRepository
+import android.app.Application
+import android.net.Uri
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.tabdeck.omarchy.OmarchyApp
 import com.tabdeck.omarchy.model.FileBrowserState
 import com.tabdeck.omarchy.model.GitStatus
+import com.tabdeck.omarchy.model.PingResult
 import com.tabdeck.omarchy.model.SystemTelemetry
 import com.tabdeck.omarchy.model.TerminalSessionState
 import com.tabdeck.omarchy.model.VaultState
 import com.tabdeck.omarchy.model.WifiDiagnostics
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 /**
- * One ViewModel per domain. Each exposes only StateFlow state to the UI.
- * Real repositories are injected in later phases; the default stubs keep
- * Phase 1 honest by reporting "N/A" instead of invented values.
+ * One ViewModel per domain. Telemetry and Wi-Fi use WhileSubscribed flows, so
+ * polling stops when the UI is not visible (backgrounded app or another mode).
  */
+class TelemetryViewModel(application: Application) : AndroidViewModel(application) {
+    private val repository = (application as OmarchyApp).container.telemetryRepository
 
-class TelemetryViewModel(
-    repository: TelemetryRepository = UnavailableTelemetryRepository(),
-) : ViewModel() {
-    val telemetry: StateFlow<SystemTelemetry> = repository.telemetry
+    val telemetry: StateFlow<SystemTelemetry> = flow {
+        while (true) {
+            emit(repository.sample())
+            delay(POLL_MS)
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SystemTelemetry.UNAVAILABLE)
+
+    private companion object {
+        const val POLL_MS = 1_500L
+    }
 }
 
-class WifiViewModel(
-    repository: WifiRepository = UnavailableWifiRepository(),
-) : ViewModel() {
-    val diagnostics: StateFlow<WifiDiagnostics> = repository.diagnostics
+class WifiViewModel(application: Application) : AndroidViewModel(application) {
+    private val repository = (application as OmarchyApp).container.wifiRepository
+
+    private val _rssiHistory = MutableStateFlow<List<Float>>(emptyList())
+    val rssiHistory: StateFlow<List<Float>> = _rssiHistory.asStateFlow()
+
+    private val _latencyHistory = MutableStateFlow<List<Float>>(emptyList())
+    val latencyHistory: StateFlow<List<Float>> = _latencyHistory.asStateFlow()
+
+    private val _ping = MutableStateFlow<PingResult?>(null)
+    val ping: StateFlow<PingResult?> = _ping.asStateFlow()
+
+    private val _pinging = MutableStateFlow(false)
+    val pinging: StateFlow<Boolean> = _pinging.asStateFlow()
+
+    val diagnostics: StateFlow<WifiDiagnostics> = flow {
+        while (true) {
+            emit(repository.snapshot())
+            delay(POLL_MS)
+        }
+    }
+        .onEach { d ->
+            val rssi = d.rssiDbm
+            if (rssi != null) {
+                _rssiHistory.update { (it + rssi.toFloat()).takeLast(HISTORY_SIZE) }
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WifiDiagnostics.UNAVAILABLE)
+
+    fun runPing() {
+        if (_pinging.value) return
+        viewModelScope.launch {
+            _pinging.value = true
+            val host = diagnostics.value.gateway?.takeIf { it.isNotBlank() } ?: FALLBACK_HOST
+            val result = repository.ping(host)
+            _ping.value = result
+            result.latencyMs?.let { ms ->
+                _latencyHistory.update { (it + ms).takeLast(HISTORY_SIZE) }
+            }
+            _pinging.value = false
+        }
+    }
+
+    fun refresh() {
+        viewModelScope.launch { /* Polling resumes on the next tick; stateIn restarts when visible. */ }
+    }
+
+    private companion object {
+        const val POLL_MS = 2_000L
+        const val HISTORY_SIZE = 40
+        const val FALLBACK_HOST = "1.1.1.1"
+    }
 }
 
-class FilesViewModel(
-    repository: FilesRepository = UnavailableFilesRepository(),
-) : ViewModel() {
+class FilesViewModel(application: Application) : AndroidViewModel(application) {
+    private val repository = (application as OmarchyApp).container.filesRepository
     val state: StateFlow<FileBrowserState> = repository.state
+
+    fun open(path: String) = viewModelScope.launch { repository.open(path) }
+    fun up() = viewModelScope.launch { repository.up() }
+    fun setQuery(query: String) = viewModelScope.launch { repository.setQuery(query) }
+    fun create(name: String, directory: Boolean) = viewModelScope.launch { repository.create(name, directory) }
+    fun rename(path: String, newName: String) = viewModelScope.launch { repository.rename(path, newName) }
+    fun delete(path: String) = viewModelScope.launch { repository.delete(path) }
+    fun select(path: String) = viewModelScope.launch { repository.select(path) }
+    fun clearSelection() = viewModelScope.launch { repository.clearSelection() }
+    fun importUris(uris: List<Uri>) = viewModelScope.launch { repository.importUris(uris) }
+    fun exportTo(uri: Uri, path: String) = viewModelScope.launch { repository.exportTo(uri, path) }
+    fun clearError() = viewModelScope.launch { repository.clearError() }
 }
 
+// Git, terminal and vault ViewModels stay on honest stubs until their phases.
 class GitViewModel(
-    repository: GitRepository = UnavailableGitRepository(),
-) : ViewModel() {
-    val status: StateFlow<GitStatus> = repository.status
+    application: Application,
+) : AndroidViewModel(application) {
+    val status: StateFlow<GitStatus> = (application as OmarchyApp).container.gitRepository.status
 }
 
 class TerminalViewModel(
-    repository: TerminalRepository = UnavailableTerminalRepository(),
-) : ViewModel() {
-    val session: StateFlow<TerminalSessionState> = repository.session
+    application: Application,
+) : AndroidViewModel(application) {
+    val session: StateFlow<TerminalSessionState> = (application as OmarchyApp).container.terminalRepository.session
 }
 
 class VaultViewModel(
-    repository: VaultRepository = UnavailableVaultRepository(),
-) : ViewModel() {
-    val vault: StateFlow<VaultState> = repository.vault
+    application: Application,
+) : AndroidViewModel(application) {
+    val vault: StateFlow<VaultState> = (application as OmarchyApp).container.vaultRepository.vault
 }

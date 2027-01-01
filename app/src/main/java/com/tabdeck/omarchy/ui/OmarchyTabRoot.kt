@@ -1,5 +1,9 @@
 package com.tabdeck.omarchy.ui
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -30,12 +34,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tabdeck.omarchy.input.KeyCommand
 import com.tabdeck.omarchy.model.DeckMode
-import com.tabdeck.omarchy.model.SystemTelemetry
-import com.tabdeck.omarchy.model.TerminalSessionState
-import com.tabdeck.omarchy.model.VaultState
-import com.tabdeck.omarchy.model.WifiDiagnostics
 import com.tabdeck.omarchy.model.FileBrowserState
 import com.tabdeck.omarchy.model.GitStatus
+import com.tabdeck.omarchy.model.SystemTelemetry
+import com.tabdeck.omarchy.model.TerminalSessionState
 import com.tabdeck.omarchy.viewmodel.DeckViewModel
 import com.tabdeck.omarchy.viewmodel.FilesViewModel
 import com.tabdeck.omarchy.viewmodel.GitViewModel
@@ -48,6 +50,7 @@ import com.tabdeck.omarchy.viewmodel.WifiViewModel
 @Composable
 fun OmarchyTabRoot(deckViewModel: DeckViewModel) {
     val state by deckViewModel.uiState.collectAsStateWithLifecycle()
+
     val telemetryVm: TelemetryViewModel = viewModel()
     val wifiVm: WifiViewModel = viewModel()
     val filesVm: FilesViewModel = viewModel()
@@ -57,10 +60,21 @@ fun OmarchyTabRoot(deckViewModel: DeckViewModel) {
 
     val telemetry by telemetryVm.telemetry.collectAsStateWithLifecycle()
     val wifi by wifiVm.diagnostics.collectAsStateWithLifecycle()
+    val rssiHistory by wifiVm.rssiHistory.collectAsStateWithLifecycle()
+    val latencyHistory by wifiVm.latencyHistory.collectAsStateWithLifecycle()
+    val ping by wifiVm.ping.collectAsStateWithLifecycle()
+    val pinging by wifiVm.pinging.collectAsStateWithLifecycle()
     val files by filesVm.state.collectAsStateWithLifecycle()
     val git by gitVm.status.collectAsStateWithLifecycle()
     val terminal by terminalVm.session.collectAsStateWithLifecycle()
     val vault by vaultVm.vault.collectAsStateWithLifecycle()
+
+    val wifiPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { _ ->
+        // The Wi-Fi ticker polls every 2 s and picks up the new permission state.
+        wifiVm.refresh()
+    }
 
     val colors = remember(state.theme, state.legibility) { deckColors(state.theme, state.legibility) }
 
@@ -73,9 +87,29 @@ fun OmarchyTabRoot(deckViewModel: DeckViewModel) {
                 TopStatusStrip(state, telemetry, git, terminal)
                 Box(Modifier.fillMaxWidth().weight(1f)) {
                     when (state.mode) {
-                        DeckMode.DECK -> DeckScreen(telemetry, wifi, files, terminal)
+                        DeckMode.DECK -> DeckScreen(
+                            telemetry = telemetry,
+                            wifi = wifi,
+                            ping = ping,
+                            pinging = pinging,
+                            rssiHistory = rssiHistory,
+                            latencyHistory = latencyHistory,
+                            files = files,
+                            terminal = terminal,
+                            onPing = { wifiVm.runPing() },
+                            onRequestWifiPermission = {
+                                val permissions = mutableListOf(
+                                    Manifest.permission.ACCESS_FINE_LOCATION,
+                                    Manifest.permission.ACCESS_COARSE_LOCATION,
+                                )
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                    permissions += Manifest.permission.NEARBY_WIFI_DEVICES
+                                }
+                                wifiPermissionLauncher.launch(permissions.toTypedArray())
+                            },
+                        )
                         DeckMode.FOCUS_SHELL -> FocusShellScreen(state, terminal)
-                        DeckMode.INSPECTOR -> InspectorScreen(files, git)
+                        DeckMode.INSPECTOR -> InspectorScreen(filesVm, files, git)
                         DeckMode.SUBROUTINE -> SubroutineScreen(vault)
                     }
                 }

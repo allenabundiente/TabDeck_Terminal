@@ -1,7 +1,9 @@
 package com.tabdeck.omarchy.domain
 
+import android.net.Uri
 import com.tabdeck.omarchy.model.FileBrowserState
 import com.tabdeck.omarchy.model.GitStatus
+import com.tabdeck.omarchy.model.PingResult
 import com.tabdeck.omarchy.model.SystemTelemetry
 import com.tabdeck.omarchy.model.TerminalSessionState
 import com.tabdeck.omarchy.model.VaultState
@@ -10,23 +12,32 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * Data/action layer contracts. The presentation layer only reads these StateFlows
+ * Data/action layer contracts. The presentation layer reads these StateFlows
  * and calls actions, so theme swaps never touch business logic.
- *
- * Phase 1 provides no-op implementations that report honest "unavailable" states.
- * Later phases replace the implementations without changing the UI contracts.
  */
 
 interface TelemetryRepository {
-    val telemetry: StateFlow<SystemTelemetry>
+    suspend fun sample(): SystemTelemetry
 }
 
 interface WifiRepository {
-    val diagnostics: StateFlow<WifiDiagnostics>
+    suspend fun snapshot(): WifiDiagnostics
+    suspend fun ping(host: String): PingResult
 }
 
 interface FilesRepository {
     val state: StateFlow<FileBrowserState>
+    suspend fun open(path: String)
+    suspend fun up()
+    suspend fun setQuery(query: String)
+    suspend fun create(name: String, directory: Boolean)
+    suspend fun rename(path: String, newName: String)
+    suspend fun delete(path: String)
+    suspend fun select(path: String)
+    suspend fun clearSelection()
+    suspend fun importUris(uris: List<Uri>)
+    suspend fun exportTo(uri: Uri, path: String)
+    suspend fun clearError()
 }
 
 interface GitRepository {
@@ -41,19 +52,7 @@ interface VaultRepository {
     val vault: StateFlow<VaultState>
 }
 
-// ---------------------------------------------------------------- Phase 1 stubs
-
-class UnavailableTelemetryRepository : TelemetryRepository {
-    override val telemetry: StateFlow<SystemTelemetry> = MutableStateFlow(SystemTelemetry.UNAVAILABLE)
-}
-
-class UnavailableWifiRepository : WifiRepository {
-    override val diagnostics: StateFlow<WifiDiagnostics> = MutableStateFlow(WifiDiagnostics.UNAVAILABLE)
-}
-
-class UnavailableFilesRepository : FilesRepository {
-    override val state: StateFlow<FileBrowserState> = MutableStateFlow(FileBrowserState())
-}
+// ---------------------------------------------------------------- Stubs used until later phases
 
 class UnavailableGitRepository : GitRepository {
     override val status: StateFlow<GitStatus> = MutableStateFlow(GitStatus.UNAVAILABLE)

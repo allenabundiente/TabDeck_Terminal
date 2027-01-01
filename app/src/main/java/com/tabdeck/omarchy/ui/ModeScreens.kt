@@ -1,5 +1,7 @@
 package com.tabdeck.omarchy.ui
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,14 +10,22 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.tabdeck.omarchy.input.KeyCommand
 import com.tabdeck.omarchy.model.FileBrowserState
-import com.tabdeck.omarchy.model.GitStatus
+import com.tabdeck.omarchy.model.FilePreview
+import com.tabdeck.omarchy.model.PermissionState
+import com.tabdeck.omarchy.model.PingResult
+import com.tabdeck.omarchy.model.PreviewKind
 import com.tabdeck.omarchy.model.SystemTelemetry
 import com.tabdeck.omarchy.model.TerminalSessionState
 import com.tabdeck.omarchy.model.VaultState
@@ -27,8 +37,14 @@ import java.util.Locale
 fun DeckScreen(
     telemetry: SystemTelemetry,
     wifi: WifiDiagnostics,
+    ping: PingResult?,
+    pinging: Boolean,
+    rssiHistory: List<Float>,
+    latencyHistory: List<Float>,
     files: FileBrowserState,
     terminal: TerminalSessionState,
+    onPing: () -> Unit,
+    onRequestWifiPermission: () -> Unit,
 ) {
     Column(
         modifier = Modifier.fillMaxSize().padding(10.dp),
@@ -40,25 +56,90 @@ fun DeckScreen(
         ) {
             HudPanel(
                 title = "SYSTEM TELEMETRY",
-                modifier = Modifier.weight(1.1f).fillMaxSize(),
-                trailing = "PHASE 2",
+                modifier = Modifier.weight(1f).fillMaxSize(),
+                trailing = telemetry.cpuSource?.let { "CPU $it" } ?: "N/A",
             ) {
-                StatRow("CPU", formatCpu(telemetry.cpuPercent))
-                StatRow("RAM", ramLabel(telemetry))
-                StatRow("STORAGE", storageLabel(telemetry))
-                StatRow("BATTERY", batteryLabel(telemetry))
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    StatRow("CPU", formatCpu(telemetry.cpuPercent))
+                    StatRow("RAM", ramLabel(telemetry))
+                    StatRow("STORAGE", storageLabel(telemetry))
+                    StatRow("BATTERY", batteryLabel(telemetry), batteryColor(telemetry))
+                    StatRow("POWER", when (telemetry.isCharging) {
+                        true -> "CHARGING"
+                        false -> "ON BATTERY"
+                        null -> "N/A"
+                    })
+                }
             }
             HudPanel(
                 title = "WI-FI DIAGNOSTICS",
-                modifier = Modifier.weight(0.9f).fillMaxSize(),
-                trailing = "PHASE 2",
+                modifier = Modifier.weight(1f).fillMaxSize(),
+                trailing = wifi.bandLabel ?: "N/A",
             ) {
-                StatRow("SSID", wifi.ssid ?: "N/A")
-                StatRow("RSSI", wifi.rssiDbm?.let { "$it dBm" } ?: "N/A")
-                StatRow("LINK", wifi.linkSpeedMbps?.let { "$it Mbps" } ?: "N/A")
-                StatRow("BAND", wifi.bandLabel ?: "N/A")
-                StatRow("IP", wifi.ipAddress ?: "N/A")
-                StatRow("GATEWAY", wifi.gateway ?: "N/A")
+                val colors = LocalDeckColors.current
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    StatRow("SSID", wifi.ssid ?: "N/A")
+                    StatRow("SIGNAL", wifi.rssiDbm?.let { "$it dBm" } ?: "N/A")
+                    StatRow("LINK", wifi.linkSpeedMbps?.let { "$it Mbps" } ?: "N/A")
+                    StatRow("IP", wifi.ipAddress ?: "N/A")
+                    StatRow("GATEWAY", wifi.gateway ?: "N/A")
+                    StatRow("DNS", wifi.dnsServers.firstOrNull() ?: "N/A")
+                    StatRow(
+                        "LATENCY",
+                        when {
+                            pinging -> "TESTING..."
+                            ping?.latencyMs != null -> String.format(Locale.US, "%.0f ms (%s)", ping.latencyMs, ping.method ?: "?")
+                            ping?.error != null -> "FAILED"
+                            else -> "NOT RUN"
+                        },
+                        if (ping?.latencyMs != null) colors.success else colors.textPrimary,
+                    )
+                    if (ping?.error != null) {
+                        Text(
+                            text = ping.error,
+                            style = deckText(colors.textMuted, sizeSp = 10f),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    if (wifi.error != null) {
+                        Text(
+                            text = wifi.error,
+                            style = deckText(colors.warning, sizeSp = 10f),
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        DeckButton(
+                            label = if (pinging) "PINGING" else "RUN PING",
+                            onClick = onPing,
+                            enabled = !pinging,
+                        )
+                        if (wifi.permissionState != PermissionState.GRANTED) {
+                            DeckButton(
+                                label = "GRANT LOCATION",
+                                onClick = onRequestWifiPermission,
+                                accent = colors.warning,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Sparkline(
+                            values = rssiHistory,
+                            label = "RSSI dBm ${if (rssiHistory.isNotEmpty()) String.format(Locale.US, "%.0f", rssiHistory.last()) else "N/A"}",
+                            modifier = Modifier.weight(1f),
+                        )
+                        Sparkline(
+                            values = latencyHistory,
+                            label = "LATENCY ms ${if (latencyHistory.isNotEmpty()) String.format(Locale.US, "%.0f", latencyHistory.last()) else "N/A"}",
+                            color = colors.accentSecondary,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
             }
         }
         Row(
@@ -67,7 +148,7 @@ fun DeckScreen(
         ) {
             HudPanel(
                 title = "TERMINAL // FOCUS SHELL",
-                modifier = Modifier.weight(1.3f).fillMaxSize(),
+                modifier = Modifier.weight(1.1f).fillMaxSize(),
                 trailing = "PHASE 3",
             ) {
                 val colors = LocalDeckColors.current
@@ -84,23 +165,65 @@ fun DeckScreen(
                 )
             }
             HudPanel(
-                title = "FILES // WORKSPACE",
-                modifier = Modifier.weight(0.7f).fillMaxSize(),
-                trailing = "PHASE 2",
+                title = "FILES // ${files.currentPath}",
+                modifier = Modifier.weight(0.9f).fillMaxSize(),
+                trailing = "${files.entries.size} items",
             ) {
                 val colors = LocalDeckColors.current
+                val preview = files.preview
+                if (preview == null) {
+                    Text(
+                        text = "Select a file in Inspector to preview it here.",
+                        style = deckText(colors.textMuted, sizeSp = 11f),
+                    )
+                } else {
+                    Text(
+                        text = preview.path,
+                        style = deckText(colors.accentSecondary, sizeSp = 10f, bold = true),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    PreviewBody(preview, modifier = Modifier.fillMaxWidth().weight(1f))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun PreviewBody(preview: FilePreview, modifier: Modifier = Modifier, maxLines: Int = Int.MAX_VALUE) {
+    val colors = LocalDeckColors.current
+    val bitmap = preview.bitmap
+    when (preview.kind) {
+        PreviewKind.IMAGE -> if (bitmap != null) {
+            Image(
+                bitmap = remember(bitmap) { bitmap.asImageBitmap() },
+                contentDescription = "Image preview ${preview.path}",
+                contentScale = ContentScale.Fit,
+                modifier = modifier,
+            )
+        } else {
+            Text(preview.message ?: "No image", style = deckText(colors.textMuted, sizeSp = 11f))
+        }
+        PreviewKind.TEXT -> Column(modifier.verticalScroll(rememberScrollState())) {
+            Text(
+                text = preview.text ?: "",
+                style = deckText(colors.textPrimary, sizeSp = 11f),
+                maxLines = maxLines,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (preview.truncated) {
                 Text(
-                    text = if (files.currentPath.isBlank()) "Workspace path pending" else files.currentPath,
-                    style = deckText(colors.textMuted, sizeSp = 10f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = "${files.entries.size} entries",
-                    style = deckText(colors.textPrimary, sizeSp = 11f, bold = true),
+                    text = "… preview truncated",
+                    style = deckText(colors.warning, sizeSp = 10f),
                 )
             }
         }
+        PreviewKind.BINARY, PreviewKind.UNAVAILABLE -> Text(
+            text = preview.message ?: "No preview",
+            style = deckText(colors.textMuted, sizeSp = 11f),
+        )
     }
 }
 
@@ -134,46 +257,6 @@ fun FocusShellScreen(state: ShellUiState, terminal: TerminalSessionState) {
                 keyHint(state, KeyCommand.TOGGLE_LEGIBILITY) + " legibility",
             style = deckText(colors.textMuted, sizeSp = 10f),
         )
-    }
-}
-
-@Composable
-fun InspectorScreen(files: FileBrowserState, git: GitStatus) {
-    val colors = LocalDeckColors.current
-    Row(
-        modifier = Modifier.fillMaxSize().padding(10.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        HudPanel(
-            title = "FILES",
-            modifier = Modifier.weight(1f).fillMaxSize(),
-            trailing = "PHASE 2",
-        ) {
-            Text(
-                text = files.currentPath.ifBlank { "App-private workspace not opened yet" },
-                style = deckText(colors.textMuted, sizeSp = 11f),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = "Directory listing, search, rename, delete, and previews arrive in Phase 2.",
-                style = deckText(colors.textMuted, sizeSp = 11f),
-            )
-        }
-        HudPanel(
-            title = "GIT",
-            modifier = Modifier.weight(1f).fillMaxSize(),
-            trailing = "PHASE 4",
-        ) {
-            StatRow("BRANCH", git.branch ?: "N/A")
-            StatRow("STATE", if (git.error == null) (if (git.isDirty) "MODIFIED" else "CLEAN") else "N/A")
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = git.error ?: "Staged ${git.stagedCount} / modified ${git.modifiedCount} / untracked ${git.untrackedCount}",
-                style = deckText(colors.textMuted, sizeSp = 11f),
-            )
-        }
     }
 }
 
@@ -218,4 +301,11 @@ private fun batteryLabel(t: SystemTelemetry): String {
     t.batteryTemperatureC?.let { parts += String.format(Locale.US, "%.1f°C", it) }
     t.isCharging?.let { if (it) parts += "CHARGING" }
     return parts.joinToString(" · ")
+}
+
+@Composable
+private fun batteryColor(t: SystemTelemetry) = when {
+    t.isCharging == true -> LocalDeckColors.current.success
+    (t.batteryPercent ?: 100) <= 15 -> LocalDeckColors.current.warning
+    else -> LocalDeckColors.current.textPrimary
 }

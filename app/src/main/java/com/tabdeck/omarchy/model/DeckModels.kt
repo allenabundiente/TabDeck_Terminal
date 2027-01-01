@@ -1,5 +1,7 @@
 package com.tabdeck.omarchy.model
 
+import android.graphics.Bitmap
+
 /** Top-level view modes of the deck. */
 enum class DeckMode(val label: String) {
     DECK("DECK"),
@@ -18,10 +20,23 @@ data class FileEntry(
     val lastModifiedMillis: Long,
 )
 
+enum class PreviewKind { TEXT, IMAGE, BINARY, UNAVAILABLE }
+
+data class FilePreview(
+    val path: String,
+    val kind: PreviewKind,
+    val text: String? = null,
+    val bitmap: Bitmap? = null,
+    val message: String? = null,
+    val truncated: Boolean = false,
+)
+
 data class FileBrowserState(
-    val currentPath: String = "",
+    val currentPath: String = "/",
     val entries: List<FileEntry> = emptyList(),
     val query: String = "",
+    val selectedPath: String? = null,
+    val preview: FilePreview? = null,
     val isLoading: Boolean = false,
     val error: String? = null,
 )
@@ -72,12 +87,20 @@ data class WifiDiagnostics(
     val gateway: String? = null,
     val dnsServers: List<String> = emptyList(),
     val permissionState: PermissionState = PermissionState.UNKNOWN,
-    val error: String? = "Wi-Fi diagnostics arrive in Phase 2",
+    val locationEnabled: Boolean? = null,
+    val wifiConnected: Boolean? = null,
+    val error: String? = null,
 ) {
     companion object {
-        val UNAVAILABLE = WifiDiagnostics()
+        val UNAVAILABLE = WifiDiagnostics(error = "Reading Wi-Fi state")
     }
 }
+
+data class PingResult(
+    val latencyMs: Float? = null,
+    val method: String? = null,
+    val error: String? = null,
+)
 
 // ---------------------------------------------------------------- Terminal
 
