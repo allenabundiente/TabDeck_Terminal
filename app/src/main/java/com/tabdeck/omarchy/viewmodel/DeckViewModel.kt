@@ -1,0 +1,114 @@
+package com.tabdeck.omarchy.viewmodel
+
+import android.app.Application
+import android.view.KeyEvent
+import androidx.lifecycle.AndroidViewModel
+import com.tabdeck.omarchy.data.DeckSettingsStore
+import com.tabdeck.omarchy.input.KeyChord
+import com.tabdeck.omarchy.input.KeyCommand
+import com.tabdeck.omarchy.input.Keymap
+import com.tabdeck.omarchy.model.DeckMode
+import com.tabdeck.omarchy.theme.DeckTheme
+import com.tabdeck.omarchy.theme.DeckThemes
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+
+/** Shell-level UI state. Everything visual can be derived from this plus a DeckTheme. */
+data class ShellUiState(
+    val mode: DeckMode = DeckMode.DECK,
+    val theme: DeckTheme = DeckThemes.default,
+    val legibility: Boolean = false,
+    val hubOpen: Boolean = false,
+    val keymap: Keymap = emptyMap(),
+)
+
+class DeckViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val store = DeckSettingsStore(application)
+
+    private val _uiState = MutableStateFlow(
+        ShellUiState(
+            theme = DeckThemes.byId(store.themeId),
+            legibility = store.legibility,
+            keymap = store.loadKeymap(),
+        )
+    )
+    val uiState: StateFlow<ShellUiState> = _uiState.asStateFlow()
+
+    /**
+     * Global key dispatcher, called from Activity.dispatchKeyEvent before the
+     * Compose tree or (later) the terminal sees the event.
+     * Returns true when the event was consumed.
+     */
+    fun handleKeyEvent(keyCode: Int, action: Int, metaState: Int, repeatCount: Int): Boolean {
+        if (action != KeyEvent.ACTION_DOWN) return false
+        val ctrl = (metaState and KeyEvent.META_CTRL_ON) != 0
+        val shift = (metaState and KeyEvent.META_SHIFT_ON) != 0
+        val alt = (metaState and KeyEvent.META_ALT_ON) != 0
+
+        val command = _uiState.value.keymap.entries
+            .firstOrNull { it.value.matches(keyCode, ctrl, shift, alt) }
+            ?.key ?: return false
+
+        // Swallow auto-repeat for app shortcuts so one press is one action.
+        if (repeatCount > 0) return true
+        perform(command)
+        return true
+    }
+
+    /** Runs a command from a shortcut, hub entry, or touch button. */
+    fun perform(command: KeyCommand) {
+        when (command) {
+            KeyCommand.TOGGLE_HUB -> _uiState.update { it.copy(hubOpen = !it.hubOpen) }
+            KeyCommand.MODE_DECK -> selectMode(DeckMode.DECK)
+            KeyCommand.MODE_FOCUS -> selectMode(DeckMode.FOCUS_SHELL)
+            KeyCommand.MODE_INSPECTOR -> selectMode(DeckMode.INSPECTOR)
+            KeyCommand.MODE_SUBROUTINE -> selectMode(DeckMode.SUBROUTINE)
+            KeyCommand.CLEAR_TERMINAL -> Unit // Wired to the PTY in Phase 3.
+            KeyCommand.TOGGLE_LEGIBILITY -> toggleLegibility()
+            KeyCommand.CYCLE_THEME -> cycleTheme()
+            KeyCommand.CLOSE_OR_EXIT -> onCloseOrExit()
+        }
+    }
+
+    fun selectMode(mode: DeckMode) {
+        _uiState.update { it.copy(mode = mode, hubOpen = false) }
+    }
+
+    fun closeHub() {
+        _uiState.update { it.copy(hubOpen = false) }
+    }
+
+    fun toggleLegibility() {
+        val next = !_uiState.value.legibility
+        store.legibility = next
+        _uiState.update { it.copy(legibility = next) }
+    }
+
+    fun cycleTheme() {
+        val next = DeckThemes.next(_uiState.value.theme.id)
+        store.themeId = next.id
+        _uiState.update { it.copy(theme = next) }
+    }
+
+    fun setBinding(command: KeyCommand, chord: KeyChord) {
+        store.saveBinding(command, chord)
+        _uiState.update { it.copy(keymap = it.keymap + (command to chord)) }
+    }
+
+    fun resetKeymap() {
+        store.resetKeymap()
+        _uiState.update { it.copy(keymap = store.loadKeymap()) }
+    }
+
+    private fun onCloseOrExit() {
+        val state = _uiState.value
+        when {
+            state.hubOpen -> closeHub()
+            state.mode == DeckMode.SUBROUTINE -> selectMode(DeckMode.DECK)
+            else -> Unit
+        }
+    }
+}

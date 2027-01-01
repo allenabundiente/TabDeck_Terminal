@@ -1,0 +1,110 @@
+package com.tabdeck.omarchy.model
+
+/** Top-level view modes of the deck. */
+enum class DeckMode(val label: String) {
+    DECK("DECK"),
+    FOCUS_SHELL("FOCUS"),
+    INSPECTOR("INSPECT"),
+    SUBROUTINE("SUBROUTINE"),
+}
+
+// ---------------------------------------------------------------- Files
+
+data class FileEntry(
+    val name: String,
+    val path: String,
+    val isDirectory: Boolean,
+    val sizeBytes: Long,
+    val lastModifiedMillis: Long,
+)
+
+data class FileBrowserState(
+    val currentPath: String = "",
+    val entries: List<FileEntry> = emptyList(),
+    val query: String = "",
+    val isLoading: Boolean = false,
+    val error: String? = null,
+)
+
+// ---------------------------------------------------------------- Git
+
+data class GitStatus(
+    val branch: String? = null,
+    val isDirty: Boolean = false,
+    val stagedCount: Int = 0,
+    val modifiedCount: Int = 0,
+    val untrackedCount: Int = 0,
+    val error: String? = null,
+) {
+    companion object {
+        val UNAVAILABLE = GitStatus(error = "Git backend arrives in Phase 4")
+    }
+}
+
+// ---------------------------------------------------------------- Telemetry
+
+data class SystemTelemetry(
+    val cpuPercent: Float? = null,
+    val cpuSource: String? = null,
+    val ramUsedBytes: Long? = null,
+    val ramTotalBytes: Long? = null,
+    val storageFreeBytes: Long? = null,
+    val storageTotalBytes: Long? = null,
+    val batteryPercent: Int? = null,
+    val batteryTemperatureC: Float? = null,
+    val isCharging: Boolean? = null,
+) {
+    companion object {
+        val UNAVAILABLE = SystemTelemetry()
+    }
+}
+
+// ---------------------------------------------------------------- Wi-Fi
+
+enum class PermissionState { UNKNOWN, GRANTED, DENIED }
+
+data class WifiDiagnostics(
+    val ssid: String? = null,
+    val rssiDbm: Int? = null,
+    val linkSpeedMbps: Int? = null,
+    val bandLabel: String? = null,
+    val ipAddress: String? = null,
+    val gateway: String? = null,
+    val dnsServers: List<String> = emptyList(),
+    val permissionState: PermissionState = PermissionState.UNKNOWN,
+    val error: String? = "Wi-Fi diagnostics arrive in Phase 2",
+) {
+    companion object {
+        val UNAVAILABLE = WifiDiagnostics()
+    }
+}
+
+// ---------------------------------------------------------------- Terminal
+
+data class TerminalSessionState(
+    val isRunning: Boolean = false,
+    val cwd: String? = null,
+    val lastExitCode: Int? = null,
+    val message: String = "PTY terminal engine arrives in Phase 3",
+) {
+    companion object {
+        val IDLE = TerminalSessionState()
+    }
+}
+
+// ---------------------------------------------------------------- Vault / Subroutines
+
+enum class Subroutine(val id: String, val title: String) {
+    SSH_TRAINER("ssh_trainer", "SSH TRAINER"),
+    ICE_BREAKER("ice_breaker", "ICE-BREAKER"),
+    ORBITAL_VECTOR("orbital_vector", "ORBITAL VECTOR"),
+    BLOCK_STACK("block_stack", "BLOCK STACK"),
+}
+
+data class VaultState(
+    val unlocked: Set<Subroutine> = emptySet(),
+    val sshChapter: Int = 0,
+    val bestWpm: Int = 0,
+    val orbitalHighScore: Int = 0,
+    val blockStackLines: Int = 0,
+)
