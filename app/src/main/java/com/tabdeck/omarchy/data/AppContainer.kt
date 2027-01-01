@@ -5,7 +5,6 @@ import com.tabdeck.omarchy.domain.FilesRepository
 import com.tabdeck.omarchy.domain.GitRepository
 import com.tabdeck.omarchy.domain.TelemetryRepository
 import com.tabdeck.omarchy.domain.TerminalRepository
-import com.tabdeck.omarchy.domain.UnavailableVaultRepository
 import com.tabdeck.omarchy.domain.VaultRepository
 import com.tabdeck.omarchy.domain.WifiRepository
 import java.io.File
@@ -26,6 +25,5 @@ class AppContainer(context: Context) {
     val gitRepository: GitRepository = AndroidGitRepository(workspaceDir, settings, secrets)
     val themePackStore: ThemePackStore = ThemePackStore(File(deckDir, "themes"))
 
-    // Replaced by a real implementation in Phase 7 (vault).
-    val vaultRepository: VaultRepository = UnavailableVaultRepository()
+    val vaultRepository: VaultRepository = LocalVaultRepository(deckDir)
 }

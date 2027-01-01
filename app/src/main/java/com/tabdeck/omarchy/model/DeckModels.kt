@@ -159,7 +159,7 @@ enum class HubActionType {
     RESTART_SHELL,
     INJECT,
     SCRIPT,
-    SUBROUTINE,
+    LAUNCH_GAME,
 }
 
 data class HubAction(

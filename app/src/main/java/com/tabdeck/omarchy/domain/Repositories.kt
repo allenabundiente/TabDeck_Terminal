@@ -6,11 +6,11 @@ import com.tabdeck.omarchy.model.FileBrowserState
 import com.tabdeck.omarchy.model.GitPanelState
 import com.tabdeck.omarchy.model.GitStatus
 import com.tabdeck.omarchy.model.PingResult
+import com.tabdeck.omarchy.model.Subroutine
 import com.tabdeck.omarchy.model.SystemTelemetry
 import com.tabdeck.omarchy.model.TerminalSessionState
 import com.tabdeck.omarchy.model.VaultState
 import com.tabdeck.omarchy.model.WifiDiagnostics
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -70,10 +70,19 @@ interface TerminalRepository {
 
 interface VaultRepository {
     val vault: StateFlow<VaultState>
-}
 
-// ---------------------------------------------------------------- Stubs used until later phases
+    /** Reloads vault progress and hashes from disk. */
+    fun refresh()
 
-class UnavailableVaultRepository : VaultRepository {
-    override val vault: StateFlow<VaultState> = MutableStateFlow(VaultState())
+    /** Matches a typed phrase against stored SHA-256 hashes. Unlocks on match. */
+    fun unlockedFor(phrase: String): Subroutine?
+
+    /** Stores the SHA-256 hash of a phrase for a subroutine and returns the digest. */
+    fun savePhraseHash(subroutine: Subroutine, phrase: String): String
+
+    fun markUnlocked(subroutine: Subroutine)
+    fun recordBestWpm(wpm: Int)
+    fun recordOrbitalScore(score: Int)
+    fun recordBlockStackLines(lines: Int)
+    fun recordSshChapter(chapter: Int)
 }

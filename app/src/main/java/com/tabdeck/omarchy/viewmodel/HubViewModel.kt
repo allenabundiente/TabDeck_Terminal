@@ -7,6 +7,7 @@ import com.tabdeck.omarchy.OmarchyApp
 import com.tabdeck.omarchy.model.DeckMode
 import com.tabdeck.omarchy.model.HubAction
 import com.tabdeck.omarchy.model.HubActionType
+import com.tabdeck.omarchy.model.Subroutine
 import com.tabdeck.omarchy.theme.DeckTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,14 +36,24 @@ class HubViewModel(application: Application) : AndroidViewModel(application) {
     private val _scripts = MutableStateFlow<List<File>>(emptyList())
     private val _folders = MutableStateFlow<List<String>>(emptyList())
     private val _themes = MutableStateFlow<List<DeckTheme>>(container.themePackStore.allThemes())
+    private val vault = container.vaultRepository.vault
 
     /** User-visible notice shown by the hub (for example ACCESS GRANTED in Phase 7). */
     private val _notice = MutableStateFlow<String?>(null)
     val notice: StateFlow<String?> = _notice.asStateFlow()
 
-    val actions: StateFlow<List<HubAction>> = combine(_scripts, _folders, _themes) { scripts, folders, themes ->
-        buildActions(scripts, folders, themes)
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, buildActions(emptyList(), emptyList(), _themes.value))
+    val actions: StateFlow<List<HubAction>> = combine(
+        _scripts,
+        _folders,
+        _themes,
+        vault,
+    ) { scripts, folders, themes, vaultState ->
+        buildActions(scripts, folders, themes, vaultState.unlocked)
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.Eagerly,
+        buildActions(emptyList(), emptyList(), _themes.value, vault.value.unlocked),
+    )
 
     init {
         viewModelScope.launch { ensureStarterScript() }
@@ -92,7 +103,12 @@ class HubViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun buildActions(scripts: List<File>, folders: List<String>, themes: List<DeckTheme>): List<HubAction> {
+    private fun buildActions(
+        scripts: List<File>,
+        folders: List<String>,
+        themes: List<DeckTheme>,
+        unlocked: Set<Subroutine>,
+    ): List<HubAction> {
         val list = mutableListOf<HubAction>()
         list += HubAction(
             id = "mode_deck", title = "Deck view",
@@ -111,9 +127,20 @@ class HubViewModel(application: Application) : AndroidViewModel(application) {
         )
         list += HubAction(
             id = "mode_sub", title = "Subroutine deck",
-            subtitle = "Secret terminal games",
+            subtitle = "Vault, hash tool and unlocked games",
             category = "VIEW", type = HubActionType.MODE, payload = DeckMode.SUBROUTINE.name,
         )
+        // Hidden VAULT entries appear only after a subroutine has been unlocked.
+        unlocked.forEach { sub ->
+            list += HubAction(
+                id = "game_${sub.id}",
+                title = "VAULT // ${sub.title}",
+                subtitle = "Launch unlocked subroutine",
+                category = "VAULT",
+                type = HubActionType.LAUNCH_GAME,
+                payload = sub.id,
+            )
+        }
         list += HubAction(
             id = "ping", title = "Run Wi-Fi ping test",
             subtitle = "ICMP ping to gateway, TCP fallback, rolling graph",

@@ -10,6 +10,7 @@ import com.tabdeck.omarchy.model.FileBrowserState
 import com.tabdeck.omarchy.model.GitPanelState
 import com.tabdeck.omarchy.model.GitStatus
 import com.tabdeck.omarchy.model.PingResult
+import com.tabdeck.omarchy.model.Subroutine
 import com.tabdeck.omarchy.model.SystemTelemetry
 import com.tabdeck.omarchy.model.TerminalSessionState
 import com.tabdeck.omarchy.model.VaultState
@@ -160,8 +161,45 @@ class GitViewModel(application: Application) : AndroidViewModel(application) {
     fun pull() = viewModelScope.launch { repository.pull() }
 }
 
-class VaultViewModel(
-    application: Application,
-) : AndroidViewModel(application) {
-    val vault: StateFlow<VaultState> = (application as OmarchyApp).container.vaultRepository.vault
+class VaultViewModel(application: Application) : AndroidViewModel(application) {
+    private val repository = (application as OmarchyApp).container.vaultRepository
+    val vault: StateFlow<VaultState> = repository.vault
+
+    private val _activeGame = MutableStateFlow<Subroutine?>(null)
+    val activeGame: StateFlow<Subroutine?> = _activeGame.asStateFlow()
+
+    private val _lastHash = MutableStateFlow<String?>(null)
+    val lastHash: StateFlow<String?> = _lastHash.asStateFlow()
+
+    private val _hashError = MutableStateFlow<String?>(null)
+    val hashError: StateFlow<String?> = _hashError.asStateFlow()
+
+    fun refresh() = repository.refresh()
+
+    fun setActiveGame(subroutine: Subroutine?) {
+        _activeGame.value = subroutine
+    }
+
+    /** Returns the unlocked subroutine when the phrase hash matches; unlocks it. */
+    fun tryUnlock(phrase: String): Subroutine? = repository.unlockedFor(phrase)
+
+    /** Generates and stores a SHA-256 hash for the phrase under a subroutine. */
+    fun generateHash(subroutine: Subroutine, phrase: String) {
+        try {
+            _lastHash.value = repository.savePhraseHash(subroutine, phrase)
+            _hashError.value = null
+        } catch (e: Exception) {
+            _hashError.value = e.message ?: "Hash failed"
+        }
+    }
+
+    fun clearHashTool() {
+        _lastHash.value = null
+        _hashError.value = null
+    }
+
+    fun recordWpm(wpm: Int) = repository.recordBestWpm(wpm)
+    fun recordOrbitalScore(score: Int) = repository.recordOrbitalScore(score)
+    fun recordBlockStackLines(lines: Int) = repository.recordBlockStackLines(lines)
+    fun recordSshChapter(chapter: Int) = repository.recordSshChapter(chapter)
 }

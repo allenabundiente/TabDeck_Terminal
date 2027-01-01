@@ -32,7 +32,6 @@ import com.tabdeck.omarchy.model.PingResult
 import com.tabdeck.omarchy.model.PreviewKind
 import com.tabdeck.omarchy.model.SystemTelemetry
 import com.tabdeck.omarchy.model.TerminalSessionState
-import com.tabdeck.omarchy.model.VaultState
 import com.tabdeck.omarchy.model.WifiDiagnostics
 import com.tabdeck.omarchy.viewmodel.ShellUiState
 import com.tabdeck.omarchy.viewmodel.TerminalViewModel
@@ -279,26 +278,6 @@ fun FocusShellScreen(state: ShellUiState, terminal: TerminalSessionState, termin
             style = deckText(colors.textMuted, sizeSp = 10f),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-@Composable
-fun SubroutineScreen(vault: VaultState) {
-    val colors = LocalDeckColors.current
-    HudPanel(
-        title = "SUBROUTINES",
-        modifier = Modifier.fillMaxSize().padding(10.dp),
-        trailing = "PHASE 7",
-    ) {
-        Text(
-            text = "NO ACTIVE SUBROUTINE",
-            style = deckText(colors.accentSecondary, sizeSp = 13f, bold = true, letterSpacingSp = 1.5f),
-        )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = "Unlocked: ${vault.unlocked.size} of 4. Secret phrase checks and games arrive in Phase 7.",
-            style = deckText(colors.textMuted, sizeSp = 11f),
         )
     }
 }

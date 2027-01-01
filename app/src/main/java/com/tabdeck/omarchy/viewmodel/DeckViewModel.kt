@@ -147,7 +147,10 @@ class DeckViewModel(application: Application) : AndroidViewModel(application) {
         val state = _uiState.value
         when {
             state.hubOpen -> closeHub()
-            state.mode == DeckMode.SUBROUTINE -> selectMode(DeckMode.DECK)
+            state.mode == DeckMode.SUBROUTINE -> {
+                selectMode(DeckMode.DECK)
+                _events.tryEmit(KeyCommand.CLOSE_OR_EXIT)
+            }
             else -> Unit
         }
     }

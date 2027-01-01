@@ -21,7 +21,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -37,6 +39,7 @@ import com.tabdeck.omarchy.model.DeckMode
 import com.tabdeck.omarchy.model.GitStatus
 import com.tabdeck.omarchy.model.HubAction
 import com.tabdeck.omarchy.model.HubActionType
+import com.tabdeck.omarchy.model.Subroutine
 import com.tabdeck.omarchy.model.SystemTelemetry
 import com.tabdeck.omarchy.model.TerminalSessionState
 import com.tabdeck.omarchy.viewmodel.DeckViewModel
@@ -48,6 +51,7 @@ import com.tabdeck.omarchy.viewmodel.TelemetryViewModel
 import com.tabdeck.omarchy.viewmodel.TerminalViewModel
 import com.tabdeck.omarchy.viewmodel.VaultViewModel
 import com.tabdeck.omarchy.viewmodel.WifiViewModel
+import kotlinx.coroutines.delay
 
 @Composable
 fun OmarchyTabRoot(deckViewModel: DeckViewModel) {
@@ -72,7 +76,11 @@ fun OmarchyTabRoot(deckViewModel: DeckViewModel) {
     val gitPanel by gitVm.state.collectAsStateWithLifecycle()
     val terminal by terminalVm.session.collectAsStateWithLifecycle()
     val vault by vaultVm.vault.collectAsStateWithLifecycle()
+    val activeGame by vaultVm.activeGame.collectAsStateWithLifecycle()
+    val lastHash by vaultVm.lastHash.collectAsStateWithLifecycle()
+    val hashError by vaultVm.hashError.collectAsStateWithLifecycle()
     val hubActions by hubVm.actions.collectAsStateWithLifecycle()
+    var grantedFlash by remember { mutableStateOf<String?>(null) }
     val hubQuery by hubVm.query.collectAsStateWithLifecycle()
     val hubNotice by hubVm.notice.collectAsStateWithLifecycle()
 
@@ -85,7 +93,19 @@ fun OmarchyTabRoot(deckViewModel: DeckViewModel) {
 
     LaunchedEffect(deckViewModel, terminalVm) {
         deckViewModel.events.collect { command ->
-            if (command == KeyCommand.CLEAR_TERMINAL) terminalVm.clear()
+            when (command) {
+                KeyCommand.CLEAR_TERMINAL -> terminalVm.clear()
+                // Esc exits a running game or returns from the subroutine deck.
+                KeyCommand.CLOSE_OR_EXIT -> vaultVm.setActiveGame(null)
+                else -> Unit
+            }
+        }
+    }
+
+    LaunchedEffect(grantedFlash) {
+        if (grantedFlash != null) {
+            delay(1_600)
+            grantedFlash = null
         }
     }
 
@@ -154,10 +174,22 @@ fun OmarchyTabRoot(deckViewModel: DeckViewModel) {
                 deckViewModel.selectMode(DeckMode.FOCUS_SHELL)
             }
             HubActionType.INJECT -> {
-                terminalVm.write(action.payload + "\n")
-                deckViewModel.selectMode(DeckMode.FOCUS_SHELL)
-                hubVm.clearQuery()
-                hubVm.setNotice(null)
+                // Secret phrases are checked before raw PTY injection.
+                val unlocked = vaultVm.tryUnlock(action.payload)
+                if (unlocked != null) {
+                    hubVm.clearQuery()
+                    hubVm.setNotice(null)
+                    deckViewModel.closeHub()
+                    vaultVm.clearHashTool()
+                    vaultVm.setActiveGame(unlocked)
+                    deckViewModel.selectMode(DeckMode.SUBROUTINE)
+                    grantedFlash = "ACCESS GRANTED // ${unlocked.title} UNLOCKED"
+                } else {
+                    terminalVm.write(action.payload + "\n")
+                    deckViewModel.selectMode(DeckMode.FOCUS_SHELL)
+                    hubVm.clearQuery()
+                    hubVm.setNotice(null)
+                }
             }
             HubActionType.SCRIPT -> {
                 terminalVm.write("sh " + HubViewModel.shellQuote(action.payload) + "\n")
@@ -165,7 +197,18 @@ fun OmarchyTabRoot(deckViewModel: DeckViewModel) {
                 hubVm.clearQuery()
                 hubVm.setNotice(null)
             }
-            HubActionType.SUBROUTINE -> deckViewModel.selectMode(DeckMode.SUBROUTINE)
+            HubActionType.LAUNCH_GAME -> {
+                val sub = Subroutine.entries.firstOrNull { it.id == action.payload }
+                if (sub != null) {
+                    hubVm.clearQuery()
+                    hubVm.setNotice(null)
+                    vaultVm.clearHashTool()
+                    vaultVm.setActiveGame(sub)
+                    deckViewModel.selectMode(DeckMode.SUBROUTINE)
+                } else {
+                    closeHub()
+                }
+            }
         }
     }
 
@@ -205,7 +248,15 @@ fun OmarchyTabRoot(deckViewModel: DeckViewModel) {
                         )
                         DeckMode.FOCUS_SHELL -> FocusShellScreen(state, terminal, terminalVm)
                         DeckMode.INSPECTOR -> InspectorScreen(filesVm, files, gitVm, gitPanel)
-                        DeckMode.SUBROUTINE -> SubroutineScreen(vault)
+                        DeckMode.SUBROUTINE -> SubroutineScreen(
+                            state = state,
+                            vault = vault,
+                            activeGame = activeGame,
+                            lastHash = lastHash,
+                            hashError = hashError,
+                            vaultVm = vaultVm,
+                            onExit = { vaultVm.setActiveGame(null) },
+                        )
                     }
                 }
                 TouchBar(
@@ -226,6 +277,7 @@ fun OmarchyTabRoot(deckViewModel: DeckViewModel) {
                     onClose = closeHub,
                 )
             }
+            grantedFlash?.let { message -> AccessGrantedOverlay(message) }
         }
     }
 }
