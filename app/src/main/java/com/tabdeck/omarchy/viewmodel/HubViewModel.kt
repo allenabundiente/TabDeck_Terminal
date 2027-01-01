@@ -157,6 +157,11 @@ class HubViewModel(application: Application) : AndroidViewModel(application) {
             category = "GIT", type = HubActionType.GIT_PANEL,
         )
         list += HubAction(
+            id = "keymap", title = "Rebind keyboard shortcuts",
+            subtitle = "Change or reset shortcut keys (Ctrl+T, Ctrl+Shift+T, Ctrl+Space...)",
+            category = "INPUT", type = HubActionType.KEY_SETTINGS,
+        )
+        list += HubAction(
             id = "legibility", title = "Toggle legibility mode",
             subtitle = "Scanline-free, higher-contrast text",
             category = "DISPLAY", type = HubActionType.TOGGLE_LEGIBILITY,

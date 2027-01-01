@@ -151,6 +151,7 @@ enum class HubActionType {
     SET_THEME,
     EXPORT_THEME,
     RELOAD_THEMES,
+    KEY_SETTINGS,
     PING,
     TELEMETRY,
     GIT_PANEL,

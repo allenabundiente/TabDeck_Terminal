@@ -24,6 +24,9 @@ data class ShellUiState(
     val theme: DeckTheme,
     val legibility: Boolean = false,
     val hubOpen: Boolean = false,
+    val settingsOpen: Boolean = false,
+    /** Command waiting for the next key press while rebinding, or null. */
+    val capturing: KeyCommand? = null,
     val keymap: Keymap = emptyMap(),
 )
 
@@ -48,7 +51,7 @@ class DeckViewModel(application: Application) : AndroidViewModel(application) {
 
     /**
      * Global key dispatcher, called from Activity.dispatchKeyEvent before the
-     * Compose tree or (later) the terminal sees the event.
+     * Compose tree or the terminal sees the event.
      * Returns true when the event was consumed.
      */
     fun handleKeyEvent(keyCode: Int, action: Int, metaState: Int, repeatCount: Int): Boolean {
@@ -56,8 +59,31 @@ class DeckViewModel(application: Application) : AndroidViewModel(application) {
         val ctrl = (metaState and KeyEvent.META_CTRL_ON) != 0
         val shift = (metaState and KeyEvent.META_SHIFT_ON) != 0
         val alt = (metaState and KeyEvent.META_ALT_ON) != 0
+        val state = _uiState.value
 
-        val command = _uiState.value.keymap.entries
+        // Rebind capture: the next key press becomes the new chord.
+        val capturing = state.capturing
+        if (capturing != null) {
+            if (repeatCount > 0) return true
+            if (keyCode == KeyEvent.KEYCODE_BACK) {
+                cancelCapture()
+            } else {
+                val chord = KeyChord(keyCode = keyCode, ctrl = ctrl, shift = shift, alt = alt)
+                setBinding(capturing, chord)
+                _uiState.update { it.copy(capturing = null) }
+            }
+            return true
+        }
+
+        // While shortcut settings are open, only Esc closes them; other keys are swallowed.
+        if (state.settingsOpen) {
+            if (keyCode == KeyEvent.KEYCODE_ESCAPE) {
+                closeSettings()
+            }
+            return true
+        }
+
+        val command = state.keymap.entries
             .firstOrNull { it.value.matches(keyCode, ctrl, shift, alt) }
             ?.key ?: return false
 
@@ -88,6 +114,22 @@ class DeckViewModel(application: Application) : AndroidViewModel(application) {
 
     fun closeHub() {
         _uiState.update { it.copy(hubOpen = false) }
+    }
+
+    fun openSettings() {
+        _uiState.update { it.copy(hubOpen = false, settingsOpen = true, capturing = null) }
+    }
+
+    fun closeSettings() {
+        _uiState.update { it.copy(settingsOpen = false, capturing = null) }
+    }
+
+    fun beginCapture(command: KeyCommand) {
+        _uiState.update { it.copy(capturing = command) }
+    }
+
+    fun cancelCapture() {
+        _uiState.update { it.copy(capturing = null) }
     }
 
     fun toggleLegibility() {
@@ -133,19 +175,30 @@ class DeckViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Saves a binding. If the chord is already used, the two commands swap chords. */
     fun setBinding(command: KeyCommand, chord: KeyChord) {
+        val current = _uiState.value.keymap
+        val old = current[command]
+        val conflict = current.entries.firstOrNull { it.key != command && it.value == chord }?.key
         store.saveBinding(command, chord)
-        _uiState.update { it.copy(keymap = it.keymap + (command to chord)) }
+        if (conflict != null && old != null) store.saveBinding(conflict, old)
+        _uiState.update { state ->
+            val map = state.keymap.toMutableMap()
+            if (conflict != null && old != null) map[conflict] = old
+            map[command] = chord
+            state.copy(keymap = map)
+        }
     }
 
     fun resetKeymap() {
         store.resetKeymap()
-        _uiState.update { it.copy(keymap = store.loadKeymap()) }
+        _uiState.update { it.copy(keymap = store.loadKeymap(), capturing = null) }
     }
 
     private fun onCloseOrExit() {
         val state = _uiState.value
         when {
+            state.settingsOpen -> closeSettings()
             state.hubOpen -> closeHub()
             state.mode == DeckMode.SUBROUTINE -> {
                 selectMode(DeckMode.DECK)

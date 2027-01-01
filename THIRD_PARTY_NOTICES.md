@@ -1,5 +1,31 @@
 # Third-party notices
 
+## BusyBox 1.36.1
+
+- Source: https://busybox.net/downloads/busybox-1.36.1.tar.bz2
+- Binary: app/src/main/jniLibs/arm64-v8a/libbusybox.so (PIE, built from source with NDK r28c)
+- Build scripts and config: scripts/build-busybox.sh, scripts/busybox-android.config
+- License: GNU General Public License version 2 (GPLv2)
+
+BusyBox is distributed in binary form inside the APK. The corresponding source is
+available from the URL above and the configuration used to build the binary is in
+scripts/busybox-android.config.
+
+## Eclipse JGit 7.8.1.202611041320-r
+
+- Source: https://www.eclipse.org/jgit/
+- Maven: org.eclipse.jgit:org.eclipse.jgit and org.eclipse.jgit.http.apache
+- License: Eclipse Distribution License 1.0 (BSD-3-Clause) or Eclipse Public License 2.0
+
+## kmp-terminal-emulator
+
+- Maven: io.github.johnan:terminal-core:1.2.1, io.github.johnan:terminal-ui:1.2.1
+- License: Apache License 2.0
+
+## Kotlin, Jetpack Compose, AndroidX
+
+- License: Apache License 2.0
+
 ## JetBrains Mono Nerd Font
 
 - Source: https://github.com/ryanoasis/nerd-fonts (JetBrainsMono release)

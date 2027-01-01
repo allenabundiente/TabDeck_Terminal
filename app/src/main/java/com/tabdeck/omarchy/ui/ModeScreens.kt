@@ -9,12 +9,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
@@ -24,6 +26,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.johnan.terminal.core.ArrowDirection
 import com.tabdeck.omarchy.input.KeyCommand
 import com.tabdeck.omarchy.model.FileBrowserState
 import com.tabdeck.omarchy.model.FilePreview
@@ -269,6 +272,8 @@ fun FocusShellScreen(state: ShellUiState, terminal: TerminalSessionState, termin
             modifier = Modifier.fillMaxWidth().weight(1f),
         )
         Spacer(Modifier.height(6.dp))
+        SlimKeyBar(terminalVm)
+        Spacer(Modifier.height(6.dp))
         Text(
             text = "Tap terminal to type  |  " +
                 keyHint(state, KeyCommand.CLEAR_TERMINAL) + " clear  |  " +
@@ -279,6 +284,31 @@ fun FocusShellScreen(state: ShellUiState, terminal: TerminalSessionState, termin
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+    }
+}
+
+/** Slim terminal key bar: special keys for tablets without a hardware keyboard. */
+@Composable
+private fun SlimKeyBar(terminalVm: TerminalViewModel) {
+    Row(
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        DeckButton(label = "ESC", onClick = { terminalVm.write("\u001b") })
+        DeckButton(label = "TAB", onClick = { terminalVm.write("\t") })
+        DeckButton(label = "CTRL+C", onClick = { terminalVm.write("\u0003") })
+        DeckButton(label = "CTRL+D", onClick = { terminalVm.write("\u0004") })
+        DeckButton(label = "CTRL+L", onClick = { terminalVm.write("\u000c") })
+        DeckButton(label = "CTRL+Z", onClick = { terminalVm.write("\u001a") })
+        DeckButton(label = "←", onClick = { terminalVm.sendArrow(ArrowDirection.LEFT, false) })
+        DeckButton(label = "↑", onClick = { terminalVm.sendArrow(ArrowDirection.UP, false) })
+        DeckButton(label = "↓", onClick = { terminalVm.sendArrow(ArrowDirection.DOWN, false) })
+        DeckButton(label = "→", onClick = { terminalVm.sendArrow(ArrowDirection.RIGHT, false) })
+        DeckButton(label = "|", onClick = { terminalVm.write("|") })
+        DeckButton(label = "~", onClick = { terminalVm.write("~") })
+        DeckButton(label = "/", onClick = { terminalVm.write("/") })
+        DeckButton(label = "-", onClick = { terminalVm.write("-") })
     }
 }
 

@@ -152,6 +152,11 @@ fun OmarchyTabRoot(deckViewModel: DeckViewModel) {
                 hubVm.refresh()
                 hubVm.setNotice("Theme packs reloaded")
             }
+            HubActionType.KEY_SETTINGS -> {
+                hubVm.clearQuery()
+                hubVm.setNotice(null)
+                deckViewModel.openSettings()
+            }
             HubActionType.PING -> {
                 wifiVm.runPing()
                 deckViewModel.selectMode(DeckMode.DECK)
@@ -263,6 +268,11 @@ fun OmarchyTabRoot(deckViewModel: DeckViewModel) {
                     state = state,
                     onMode = { mode -> deckViewModel.selectMode(mode) },
                     onCommand = { command -> deckViewModel.perform(command) },
+                    onOpenSettings = {
+                        hubVm.clearQuery()
+                        hubVm.setNotice(null)
+                        deckViewModel.openSettings()
+                    },
                 )
             }
             DeckFxOverlay()
@@ -278,6 +288,20 @@ fun OmarchyTabRoot(deckViewModel: DeckViewModel) {
                 )
             }
             grantedFlash?.let { message -> AccessGrantedOverlay(message) }
+            if (state.settingsOpen) {
+                KeymapOverlay(
+                    state = state,
+                    onRebind = { command ->
+                        if (state.capturing == command) {
+                            deckViewModel.cancelCapture()
+                        } else {
+                            deckViewModel.beginCapture(command)
+                        }
+                    },
+                    onReset = { deckViewModel.resetKeymap() },
+                    onClose = { deckViewModel.closeSettings() },
+                )
+            }
         }
     }
 }
@@ -393,6 +417,7 @@ private fun TouchBar(
     state: ShellUiState,
     onMode: (DeckMode) -> Unit,
     onCommand: (KeyCommand) -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
     val colors = LocalDeckColors.current
     Row(
@@ -435,6 +460,11 @@ private fun TouchBar(
             label = "THEME: ${state.theme.displayName}",
             onClick = { onCommand(KeyCommand.CYCLE_THEME) },
             accent = colors.accentSecondary,
+        )
+        DeckButton(
+            label = "KEYS",
+            onClick = onOpenSettings,
+            selected = state.settingsOpen,
         )
         DeckButton(
             label = "HUB",
