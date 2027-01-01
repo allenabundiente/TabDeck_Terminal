@@ -297,6 +297,7 @@ private fun SlimKeyBar(terminalVm: TerminalViewModel) {
     ) {
         DeckButton(label = "ESC", onClick = { terminalVm.write("\u001b") })
         DeckButton(label = "TAB", onClick = { terminalVm.write("\t") })
+        DeckButton(label = "BKSP", onClick = { terminalVm.write("\u007f") })
         DeckButton(label = "CTRL+C", onClick = { terminalVm.write("\u0003") })
         DeckButton(label = "CTRL+D", onClick = { terminalVm.write("\u0004") })
         DeckButton(label = "CTRL+L", onClick = { terminalVm.write("\u000c") })
