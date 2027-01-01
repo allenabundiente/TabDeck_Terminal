@@ -8,7 +8,7 @@ Requirements: JDK 21, Android SDK Platform 37.1, Build Tools 36.0.0, Gradle 9.6.
 
 ```sh
 ./gradlew assembleDebug
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb install -r app/build/outputs/apk/debug/omatab-debug.apk
 ```
 
 `local.properties` must point to your Android SDK (`sdk.dir=...`). It is not committed.
