@@ -20,10 +20,26 @@ scripts/busybox-android.config.
 ## kmp-terminal-emulator
 
 - Source: https://github.com/JohNan/kmp-terminal-emulator tag v1.2.4
-- Build: `terminal-core-release.aar` and `terminal-ui-release.aar` built from source
-  with Gradle and committed in `app/libs/` (Maven Central only publishes up to 1.2.1;
-  1.2.2+ fixes Android soft keyboard input, including Backspace)
+- Files: `app/libs/terminal-core-1.2.4.aar`, `app/libs/terminal-ui-1.2.4.aar`
+- Build script: `scripts/build-terminal-aars.sh`
 - License: Apache License 2.0
+
+The two AARs are built from the upstream `v1.2.4` source and committed in
+`app/libs/` because Maven Central only publishes up to 1.2.1, and 1.2.2+ fixes
+Android soft keyboard input, including Backspace. Rebuild them with:
+
+```sh
+# needs JDK 21, Android SDK Platform 37.1, git and network access
+scripts/build-terminal-aars.sh
+```
+
+The script clones the upstream `v1.2.4` tag, then changes two build settings
+only: it trims `settings.gradle.kts` to `:terminal-core` and `:terminal-ui`
+(no demos, no `:terminal-tui`), and it lowers `compileSdk` `minorApiLevel`
+from 2 to 1 to match the installed SDK Platform 37.1. It builds
+`:terminal-core:bundleReleaseAar` and `:terminal-ui:bundleReleaseAar` and
+copies the outputs to `app/libs/terminal-core-1.2.4.aar` and
+`app/libs/terminal-ui-1.2.4.aar`.
 
 ## Kotlin, Jetpack Compose, AndroidX
 
