@@ -99,4 +99,6 @@ UI colors come only from `DeckTheme` tokens (via `LocalDeckColors`); business lo
 - CPU percentage comes from `/proc/stat` when readable, otherwise `N/A`.
 - Subroutine phrases need a hardware keyboard to type in the hub (or an on-screen keyboard if your IME supports hardware-less input to the hub field).
 
+Full list of app commands and bundled BusyBox applets: see `COMMANDS.md`.
+
 Third-party components and licenses: see `THIRD_PARTY_NOTICES.md`.
