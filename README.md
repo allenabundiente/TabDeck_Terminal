@@ -25,19 +25,23 @@ If the Gradle build is killed for memory, keep `gradle.properties` as shipped (`
 - **Subroutines** (`Ctrl+4`): vault with four secret games (SSH Trainer, ICE-Breaker, Orbital Vector, Block Stack).
 - **Command hub** (`Ctrl+Space`): filterable actions for views, themes, diagnostics, Git, folders, scripts, and raw PTY injection. Enter runs the first entry.
 - **Shortcuts** (`KEYS` button or hub → Rebind keyboard shortcuts): rebind any command to a new key chord, with conflict swapping and reset to defaults. Defaults: `Ctrl+T` legibility, `Ctrl+Shift+T` cycle theme, `Esc` close/exit.
-- **Themes**: Cyan, Amber, Crimson presets plus JSON packs in `.deck/themes/*.json`. Scanlines, vignette, crop marks, cut-corner chrome, phosphor-tinted previews. Legibility mode disables FX and raises contrast.
+- **Themes**: Cyan, Amber, Crimson presets plus JSON packs in `/data/data/com.tabdeck.omarchy/files/.deck/themes/*.json`. Scanlines, vignette, crop marks, cut-corner chrome, phosphor-tinted previews. Legibility mode disables FX and raises contrast.
 
 ## Local data
 
-Everything lives in the app-private files directory:
+Everything lives in the app-private files directory `/data/data/com.tabdeck.omarchy/files`.
 
 | Path | Purpose |
 |---|---|
-| `workspace/` | Shell cwd and Git repository (SAF handles external import/export) |
-| `.deck/scripts/*.sh` | User scripts shown in the hub; run as `sh script.sh` with the bundled BusyBox |
-| `.deck/themes/*.json` | Theme packs; export any theme from the hub, edit, then "Reload theme packs" |
-| `.deck/vault.json` | Unlock flags (`unlocked`), exercise progress (SSH chapter, best WPM, high score, best lines) |
-| `.deck/hashes.json` | `subroutine id → [sha256 hex]` unlock phrase hashes only (no plaintext) |
+| `/data/data/com.tabdeck.omarchy/files/workspace/` | Shell cwd and Git repository (SAF handles external import/export) |
+| `/data/data/com.tabdeck.omarchy/files/.deck/scripts/*.sh` | User scripts shown in the hub; run as `sh script.sh` with the bundled BusyBox |
+| `/data/data/com.tabdeck.omarchy/files/.deck/themes/*.json` | Theme packs; export any theme from the hub, edit, then "Reload theme packs" |
+| `/data/data/com.tabdeck.omarchy/files/.deck/vault.json` | Unlock flags (`unlocked`), exercise progress (SSH chapter, best WPM, high score, best lines) |
+| `/data/data/com.tabdeck.omarchy/files/.deck/hashes.json` | `subroutine id → [sha256 hex]` unlock phrase hashes only (no plaintext) |
+
+The shell does not set `HOME`, so files reachable from the PTY are under
+`/data/data/com.tabdeck.omarchy/files/workspace`. The `.deck` folder is a sibling
+of `workspace`, not inside it. Use the full paths above in scripts and documents.
 
 ### BusyBox binary
 
@@ -52,7 +56,7 @@ scripts/build-busybox.sh
 
 ### Unlocking subroutines
 
-Phrases are never shipped. Open the Subroutine view, use the **HASH TOOL**: pick a subroutine, type a secret phrase, press **GENERATE + SAVE HASH**. The SHA-256 hash is saved to `.deck/hashes.json`. Then open the Command Hub, type the same phrase and press Enter: the hub checks hashes before injecting into the terminal, shows an **ACCESS GRANTED** overlay and launches the game. Unlocked games also appear under `VAULT` in the hub.
+Phrases are never shipped. Open the Subroutine view, use the **HASH TOOL**: pick a subroutine, type a secret phrase, press **GENERATE + SAVE HASH**. The SHA-256 hash is saved to `/data/data/com.tabdeck.omarchy/files/.deck/hashes.json`. Then open the Command Hub, type the same phrase and press Enter: the hub checks hashes before injecting into the terminal, shows an **ACCESS GRANTED** overlay and launches the game. Unlocked games also appear under `VAULT` in the hub.
 
 ## Structure
 

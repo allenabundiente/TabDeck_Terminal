@@ -83,11 +83,10 @@ fun SubroutineScreen(
                 maxLines = 1,
             )
             Text(
-                text = "ESC = exit   ",
+                text = "ESC / SUB = exit   ",
                 style = deckText(colors.textMuted, sizeSp = 10f),
                 maxLines = 1,
             )
-            DeckButton(label = "EXIT", onClick = onExit, accent = colors.warning)
         }
         Spacer(Modifier.height(8.dp))
         Box(Modifier.fillMaxWidth().weight(1f)) {

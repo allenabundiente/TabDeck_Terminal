@@ -140,7 +140,7 @@ fun HubOverlay(
             Spacer(Modifier.height(6.dp))
             Text(
                 text = "Enter = run  |  ${state.keymap[com.tabdeck.omarchy.input.KeyCommand.CLOSE_OR_EXIT]?.label() ?: "ESC"} = close  |  " +
-                    "scripts: ${"~"}/.deck/scripts/*.sh",
+                    "scripts: /data/data/com.tabdeck.omarchy/files/.deck/scripts/*.sh",
                 style = deckText(colors.textMuted, sizeSp = 9.5f),
             )
         }

@@ -266,7 +266,14 @@ fun OmarchyTabRoot(deckViewModel: DeckViewModel) {
                 }
                 TouchBar(
                     state = state,
-                    onMode = { mode -> deckViewModel.selectMode(mode) },
+                    onMode = { mode ->
+                        // Tapping SUB while a game is open leaves the game (touch-only exit).
+                        if (mode == DeckMode.SUBROUTINE && state.mode == DeckMode.SUBROUTINE && activeGame != null) {
+                            vaultVm.setActiveGame(null)
+                        } else {
+                            deckViewModel.selectMode(mode)
+                        }
+                    },
                     onCommand = { command -> deckViewModel.perform(command) },
                     onOpenSettings = {
                         hubVm.clearQuery()
