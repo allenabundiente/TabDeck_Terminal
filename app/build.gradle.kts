@@ -83,8 +83,8 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.kotlinx.coroutines.android)
-    implementation(libs.kmp.terminal.core)
-    implementation(libs.kmp.terminal.ui)
+    implementation(files("libs/terminal-core-1.2.4.aar"))
+    implementation(files("libs/terminal-ui-1.2.4.aar"))
     implementation(libs.jgit.core)
     implementation(libs.jgit.http.apache)
 

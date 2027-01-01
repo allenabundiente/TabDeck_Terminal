@@ -19,7 +19,10 @@ scripts/busybox-android.config.
 
 ## kmp-terminal-emulator
 
-- Maven: io.github.johnan:terminal-core:1.2.1, io.github.johnan:terminal-ui:1.2.1
+- Source: https://github.com/JohNan/kmp-terminal-emulator tag v1.2.4
+- Build: `terminal-core-release.aar` and `terminal-ui-release.aar` built from source
+  with Gradle and committed in `app/libs/` (Maven Central only publishes up to 1.2.1;
+  1.2.2+ fixes Android soft keyboard input, including Backspace)
 - License: Apache License 2.0
 
 ## Kotlin, Jetpack Compose, AndroidX
